@@ -75,34 +75,72 @@ def sgd_fixture(tmp_path: Path) -> dict[str, Path]:
     dialogue_bytes = json.dumps(dialogues, ensure_ascii=False).encode("utf-8")
     files.append(_write_pinned(root, "train/dialogues_001.json", dialogue_bytes))
 
-    manifest = {
-        "source_records": [{
-            "id": "sgd",
-            "repo": "google-research-datasets/dstc8-schema-guided-dialogue",
-            "commit": "e852981ae34990f4358979625854259302feaa78",
-            "license": "CC BY-SA 4.0",
-            "train_dialogue_tree_sha": "test-tree-sha",
-            "files": files,
-            "statistics": {"train_dialogues": 2},
-        }]
-    }
-    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-
     clinc_path = tmp_path / "data_full.json"
-    clinc_path.write_text(json.dumps({
+    clinc_bytes = json.dumps({
         "train": [["Hello World", "greeting"]],
         "oos_train": [["Please reserve a specific hotel near downtown", "hotel_oos"]],
-    }), encoding="utf-8")
+    }).encode("utf-8")
+    clinc_pin = _write_pinned(
+        tmp_path / "clinc-source", "data/data_full.json", clinc_bytes
+    )
+    clinc_path.write_bytes(clinc_bytes)
 
     slurp_path = tmp_path / "slurp_train.jsonl"
-    slurp_path.write_text(json.dumps({"sentence": "Thanks"}) + "\n", encoding="utf-8")
+    slurp_bytes = (json.dumps({"sentence": "Thanks"}) + "\n").encode("utf-8")
+    slurp_pin = _write_pinned(
+        tmp_path / "slurp-source", "dataset/slurp/train.jsonl", slurp_bytes
+    )
+    slurp_path.write_bytes(slurp_bytes)
 
     hint_dir = tmp_path / "hint3"
     hint_dir.mkdir()
-    with (hint_dir / "curekart_train.csv").open("w", encoding="utf-8", newline="") as handle:
+    hint_path = hint_dir / "curekart_train.csv"
+    with hint_path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=["sentence", "label"])
         writer.writeheader()
         writer.writerow({"sentence": "Thanks", "label": "THANKS"})
+    hint_bytes = hint_path.read_bytes()
+    hint_pin = _write_pinned(
+        tmp_path / "hint3-source",
+        "dataset/v1/train/curekart_train.csv",
+        hint_bytes,
+    )
+
+    manifest = {
+        "source_records": [
+            {
+                "id": "sgd",
+                "repo": "google-research-datasets/dstc8-schema-guided-dialogue",
+                "commit": "e852981ae34990f4358979625854259302feaa78",
+                "license": "CC BY-SA 4.0",
+                "train_dialogue_tree_sha": "test-tree-sha",
+                "files": files,
+                "statistics": {"train_dialogues": 2},
+            },
+            {
+                "id": "clinc150_data_full",
+                "repo": "clinc/oos-eval",
+                "commit": "828f8093932c8fe6ca7936c3d2e52903b1c523de",
+                "license": "CC BY 3.0",
+                "files": [clinc_pin],
+            },
+            {
+                "id": "slurp_text",
+                "repo": "pswietojanski/slurp",
+                "commit": "8eb16545762be97ace75334109d73824217311f1",
+                "license": "CC BY 4.0",
+                "files": [slurp_pin],
+            },
+            {
+                "id": "hint3_v1",
+                "repo": "hellohaptik/HINT3",
+                "commit": "99965c892ea9a6801a87083d3861b0b04c91a4e7",
+                "license": "ODbL 1.0 / DBCL 1.0",
+                "files": [hint_pin],
+            },
+        ]
+    }
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
 
     return {
         "manifest": manifest_path,
