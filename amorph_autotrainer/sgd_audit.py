@@ -277,7 +277,7 @@ def _load_banking77_train(
 
 def _load_taskmaster2_user_turns(
     directory: Path, manifest: dict[str, Any]
-) -> tuple[set[str], list[dict[str, Any]], dict[str, Any]]:
+) -> tuple[set[str], list[dict[str, Any]], dict[str, Any], dict[str, dict[str, Any]]]:
     source = _source_record(manifest, "taskmaster2")
     pins = [
         item for item in source.get("files", [])
@@ -301,6 +301,7 @@ def _load_taskmaster2_user_turns(
     text_conversations: dict[str, set[str]] = defaultdict(set)
     conversation_counts: Counter[str] = Counter()
     file_records: list[dict[str, Any]] = []
+    domain_index: dict[str, dict[str, Any]] = {}
     conversations_total = 0
     user_turns_total = 0
 
@@ -318,6 +319,14 @@ def _load_taskmaster2_user_turns(
         if not isinstance(conversations, list):
             raise SGDAuditError(f"Taskmaster-2 file {relative} root must be a JSON array.")
 
+        file_hashes: set[str] = set()
+        file_text_counts: Counter[str] = Counter()
+        file_text_conversations: dict[str, set[str]] = defaultdict(set)
+        file_generic_hashes: set[str] = set()
+        file_non_generic_hashes: set[str] = set()
+        file_conversation_ids: set[str] = set()
+        file_user_turns = 0
+
         for conversation_index, conversation in enumerate(conversations):
             if not isinstance(conversation, dict):
                 raise SGDAuditError(
@@ -334,6 +343,7 @@ def _load_taskmaster2_user_turns(
                     f"Taskmaster-2 conversation {conversation_id} has no utterances list."
                 )
             conversation_counts[conversation_id] += 1
+            file_conversation_ids.add(conversation_id)
             conversations_total += 1
             for turn_index, utterance in enumerate(utterances):
                 if not isinstance(utterance, dict):
@@ -352,11 +362,31 @@ def _load_taskmaster2_user_turns(
                     raise SGDAuditError(
                         f"Taskmaster-2 conversation {conversation_id} USER utterance {turn_index} has empty/invalid text."
                     )
-                digest = _text_hash(text)
+                normalized = normalize_sgd_text(text)
+                digest = _sha256(normalized.encode("utf-8"))
                 hashes.add(digest)
                 text_counts[digest] += 1
                 text_conversations[digest].add(conversation_id)
+                file_hashes.add(digest)
+                file_text_counts[digest] += 1
+                file_text_conversations[digest].add(conversation_id)
+                if len(normalized) <= 20 and len(normalized.split()) <= 3:
+                    file_generic_hashes.add(digest)
+                else:
+                    file_non_generic_hashes.add(digest)
+                file_user_turns += 1
                 user_turns_total += 1
+
+        domain_index[relative] = {
+            "unique_text_hashes": file_hashes,
+            "text_counts": file_text_counts,
+            "text_conversations": file_text_conversations,
+            "generic_text_hashes": file_generic_hashes,
+            "non_generic_text_hashes": file_non_generic_hashes,
+            "conversation_ids": file_conversation_ids,
+            "conversation_records": len(conversations),
+            "user_turns": file_user_turns,
+        }
 
     duplicate_text_groups = {
         digest: count for digest, count in text_counts.items() if count > 1
@@ -388,7 +418,7 @@ def _load_taskmaster2_user_turns(
         "parent_group": "conversation_id; duplicate IDs across domain files remain one parent identity and require adjudication",
         "raw_utterances_stored_in_report": False,
     }
-    return hashes, file_records, metrics
+    return hashes, file_records, metrics, domain_index
 
 
 def _service_domain(service: str) -> str:
@@ -501,11 +531,14 @@ def audit_sgd_train(
         comparison_file_hashes.append(banking_hash)
 
     taskmaster_metrics: dict[str, Any] | None = None
+    taskmaster_by_file: dict[str, dict[str, Any]] = {}
     if taskmaster_data_dir is not None:
+        taskmaster_by_file: dict[str, dict[str, Any]] = {}
         (
             source_sets["taskmaster2_user"],
             taskmaster_hashes,
             taskmaster_metrics,
+            taskmaster_by_file,
         ) = _load_taskmaster2_user_turns(Path(taskmaster_data_dir), manifest)
         comparison_file_hashes.extend(taskmaster_hashes)
 
@@ -763,6 +796,52 @@ def audit_sgd_train(
         (_service_domain(service), intent) for service, intent in schema_intents
     }
 
+    taskmaster_domain_overlap: dict[str, Any] | None = None
+    if taskmaster_by_file:
+        taskmaster_domain_overlap = {}
+        comparison_sets = {
+            name: values
+            for name, values in source_sets.items()
+            if name != "taskmaster2_user"
+        }
+        sgd_user_hashes = set(user_text_counts)
+        for relative, details in sorted(taskmaster_by_file.items()):
+            domain_hashes = details["unique_text_hashes"]
+            shared_sgd = domain_hashes & sgd_user_hashes
+            affected_taskmaster_conversations: set[str] = set()
+            affected_sgd_dialogues: set[str] = set()
+            for digest in shared_sgd:
+                affected_taskmaster_conversations.update(
+                    details["text_conversations"].get(digest, set())
+                )
+                affected_sgd_dialogues.update(text_dialogues.get(digest, set()))
+            taskmaster_domain_overlap[relative] = {
+                "conversation_records": details["conversation_records"],
+                "unique_conversation_ids": len(details["conversation_ids"]),
+                "user_turns": details["user_turns"],
+                "unique_normalized_user_texts": len(domain_hashes),
+                "unique_texts_shared_with_sgd_train": len(shared_sgd),
+                "taskmaster_user_turn_rows_shared_with_sgd": sum(
+                    details["text_counts"].get(digest, 0) for digest in shared_sgd
+                ),
+                "taskmaster_conversations_affected_by_sgd_overlap": len(
+                    affected_taskmaster_conversations
+                ),
+                "sgd_dialogues_affected_by_taskmaster_overlap": len(
+                    affected_sgd_dialogues
+                ),
+                "shared_sgd_texts_short_generic_heuristic": len(
+                    shared_sgd & details["generic_text_hashes"]
+                ),
+                "shared_sgd_texts_non_generic_heuristic": len(
+                    shared_sgd & details["non_generic_text_hashes"]
+                ),
+                "unique_texts_shared_with_other_sources": {
+                    name: len(domain_hashes & values)
+                    for name, values in sorted(comparison_sets.items())
+                },
+            }
+
     rendered_overlaps: dict[str, Any] = {}
     for name, bucket in overlap_buckets.items():
         rendered_overlaps[name] = {
@@ -797,6 +876,7 @@ def audit_sgd_train(
         "additional_source_inventory": {
             "banking77_train": banking_metrics,
             "taskmaster2_user_turns": taskmaster_metrics,
+            "taskmaster2_by_domain_file": taskmaster_domain_overlap,
         },
         "counts": {
             "dialogues_total": total_dialogues,
