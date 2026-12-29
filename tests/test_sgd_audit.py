@@ -235,3 +235,14 @@ def test_sgd_audit_can_run_without_external_comparison_files(sgd_fixture):
 
     assert report["cross_source_exact_matches"]["status"] == "not_run"
     assert report["counts"]["dialogues_total"] == 2
+
+
+def test_sgd_audit_rejects_missing_raw_sha256_pin(sgd_fixture):
+    manifest = json.loads(sgd_fixture["manifest"].read_text(encoding="utf-8"))
+    source = next(item for item in manifest["source_records"] if item["id"] == "sgd")
+    shard = next(item for item in source["files"] if item["path"] == "train/dialogues_001.json")
+    del shard["raw_sha256"]
+    sgd_fixture["manifest"].write_text(json.dumps(manifest), encoding="utf-8")
+
+    with pytest.raises(SGDAuditError, match="raw SHA-256"):
+        audit_sgd_train(sgd_fixture["manifest"], sgd_fixture["root"])
