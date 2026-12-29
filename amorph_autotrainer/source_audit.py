@@ -76,6 +76,10 @@ def _load_pins(path: Path) -> dict[tuple[str, str, str, str], dict[str, str]]:
             raise SourceAuditError(f"Source {source_id!r} has an invalid immutable commit SHA.")
 
         file_records = source.get("files")
+        if file_records is None and source.get("role") == "lineage_index_only_not_independent":
+            # Bavard is an attribution/lineage index, not an exportable raw source.
+            # It intentionally has no file pins and must not block auditing other pinned corpora.
+            continue
         if not isinstance(file_records, list):
             raise SourceAuditError(f"Source {source_id!r} files must be a list.")
         for file_index, file_record in enumerate(file_records):
