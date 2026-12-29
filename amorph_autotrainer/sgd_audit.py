@@ -218,6 +218,17 @@ def _service_domain(service: str) -> str:
     return match.group("domain") if match else service
 
 
+def _turn_services(turn: dict[str, Any]) -> set[str]:
+    """Return services explicitly represented by frames on this user turn."""
+    return {
+        frame["service"]
+        for frame in turn.get("frames", [])
+        if isinstance(frame, dict)
+        and isinstance(frame.get("service"), str)
+        and frame["service"]
+    }
+
+
 def _turn_intents(turn: dict[str, Any]) -> list[tuple[str, str]]:
     """Return (service, intent) pairs explicitly marked by INFORM_INTENT."""
     pairs: set[tuple[str, str]] = set()
@@ -280,12 +291,10 @@ def audit_sgd_train(
     user_text_counts: Counter[str] = Counter()
     text_dialogues: dict[str, set[str]] = defaultdict(set)
     text_dialogue_counts: dict[str, Counter[str]] = defaultdict(Counter)
-    text_services: dict[str, set[str]] = defaultdict(set)
     service_dialogue_counts: Counter[str] = Counter()
     service_intent_pairs: set[tuple[str, str]] = set()
     intent_dialogue_ids: dict[tuple[str, str], set[str]] = defaultdict(set)
     domain_intent_pairs: set[tuple[str, str]] = set()
-    dialogue_services: dict[str, set[str]] = {}
     duplicate_dialogue_locations: dict[str, list[str]] = defaultdict(list)
 
     total_dialogues = 0
@@ -298,6 +307,7 @@ def audit_sgd_train(
         name: {
             "rows": 0, "text_hashes": set(), "dialogue_ids": set(),
             "generic_phrase_rows": 0, "non_generic_phrase_rows": 0,
+            "unattributed_service_rows": 0, "multi_service_attributed_rows": 0,
             "by_service": Counter(), "examples": [],
         }
         for name in source_sets
@@ -363,7 +373,6 @@ def audit_sgd_train(
                 value for value in dialogue.get("services", [])
                 if isinstance(value, str) and value
             }
-            dialogue_services.setdefault(dialogue_id, set()).update(services)
             if not services:
                 no_service_dialogues += 1
             if len(services) > 1:
@@ -388,11 +397,7 @@ def audit_sgd_train(
                 text_dialogue_counts[digest_text][dialogue_id] += 1
 
                 turn_pairs = _turn_intents(turn)
-                turn_services = {service for service, _ in turn_pairs}
-                if not turn_services:
-                    turn_services = set(services)
-                for service in turn_services:
-                    text_services[digest_text].add(service)
+                turn_services = _turn_services(turn)
                 for pair in turn_pairs:
                     service_intent_pairs.add(pair)
                     intent_dialogue_ids[pair].add(dialogue_id)
@@ -410,6 +415,10 @@ def audit_sgd_train(
                         bucket["generic_phrase_rows"] += 1
                     else:
                         bucket["non_generic_phrase_rows"] += 1
+                    if not turn_services:
+                        bucket["unattributed_service_rows"] += 1
+                    elif len(turn_services) > 1:
+                        bucket["multi_service_attributed_rows"] += 1
                     for service in turn_services:
                         bucket["by_service"][service] += 1
                     if len(bucket["examples"]) < 20:
@@ -468,6 +477,8 @@ def audit_sgd_train(
             "affected_dialogue_ids": len(bucket["dialogue_ids"]),
             "generic_phrase_rows": bucket["generic_phrase_rows"],
             "non_generic_phrase_rows": bucket["non_generic_phrase_rows"],
+            "unattributed_service_rows": bucket["unattributed_service_rows"],
+            "multi_service_attributed_rows": bucket["multi_service_attributed_rows"],
             "by_service_rows": dict(sorted(bucket["by_service"].items())),
             "example_refs_without_text": bucket["examples"],
         }
@@ -530,6 +541,7 @@ def audit_sgd_train(
             "punctuation": "retained",
             "generic_phrase_heuristic": "normalized length <= 20 characters and <= 3 whitespace-delimited tokens",
             "similarity_methods": "exact normalized text only; no fuzzy, semantic, translation, embedding or paraphrase matching",
+            "cross_source_service_attribution": "frame.service on the individual USER turn only; no fallback to all services in the parent dialogue",
         },
         "split_policy": {
             "source_partition_used": "train",
