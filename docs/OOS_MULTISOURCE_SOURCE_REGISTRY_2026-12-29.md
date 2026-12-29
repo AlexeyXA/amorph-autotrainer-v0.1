@@ -44,6 +44,12 @@ The companion CSV records a provisional source-intent crosswalk. Statuses mean:
 
 Candidate CLINC labels are anchors for human inspection, not automatic relabeling instructions. All rows are GPT-initial only; Grok review is pending. No row is approved for training until two independent reviews and adjudication.
 
+## Completed pinned-file hash audit (2026-12-29)
+
+The raw SHA-256 audit is now complete for **16 files** across SGD (3 schema files), HINT3 v1 (6 train/test bot files) and Taskmaster-2 (7 domain JSON files). Each was fetched at the exact pinned commit, decoded from the GitHub base64 content response, hashed over the raw bytes, and checked against the Git blob SHA recorded in this registry. All 16 returned Git blob SHAs matched the pre-existing pins. The manifest records each raw SHA-256 and exact byte size.
+
+This completes file-level integrity pins for the listed assets; it does **not** make every source eligible for training. In particular, HINT3 still needs a legal/reuse review for ODbL 1.0 / DBCL 1.0, Taskmaster-2 derivative-license conflict in Bavard still needs resolution before any Bavard copy is considered, CLINC's CC BY 3.0 vs UCI CC BY 4.0 discrepancy remains unresolved, and the MASSIVE official S3 archive has not been downloaded or hashed. These 16 files were not ingested into AMORPH and no model was trained.
+
 ## Source-level split and leakage policy
 
 - Keep the existing CLINC seed-42 split and artifact immutable. Never tune on its exposed confirmatory holdout.
