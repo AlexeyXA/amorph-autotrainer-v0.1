@@ -71,6 +71,14 @@ The JSON report is still emitted for exit code 3 so blockers can be inspected. A
 - No license interpretation; the registry license decision must be resolved by the project owner/legal review.
 - No training or benchmark execution.
 
+## Hash-only cross-source fingerprint manifest
+
+The machine-readable file data/manifests/sgd_train_comparison_hashes.v0.1.json stores SHA-256 fingerprints of unique normalized text values, not the utterance strings themselves. It contains 15,000 CLINC in-scope train fingerprints, 100 CLINC OOS train fingerprints, 11,502 unique SLURP train fingerprints, and 1,371 unique HINT3 v1 train fingerprints. It also records the pinned SGD train revision/tree and the 127 dialogue-shard Git blob/size pins. The corresponding source-file revisions and licenses remain defined by oos_source_registry.v0.1.json.
+
+A set-level recomputation from this hash manifest gives: CLINC in-scope intersect SLURP = 102; CLINC in-scope intersect HINT3 = 11; SLURP intersect HINT3 = 11; CLINC OOS intersects none of those train sets; and CLINC in-scope intersect SLURP intersect HINT3 = 4. Thus, the union of HINT3's unique texts appearing in CLINC in-scope or SLURP is 18. This matches the earlier row-level HINT3 audit's 18 distinct normalized texts across 19 affected train rows (four row identities matched both CLINC and SLURP). These set intersections independently corroborate the source-lineage findings without re-publishing raw text.
+
+SHA-256 fingerprints are not anonymization: short public utterances may be recovered by dictionary matching. This manifest is appropriate only for these already-public source corpora and should not be used to publish hashes of private or user-generated utterances.
+
 ## Reproducible SGD train-only download and audit
 
 \`amorph_autotrainer/pinned_source_download.py\` and \`scripts/audit_sgd_train_only.py\` provide a single bounded runner:
@@ -84,9 +92,22 @@ The dedicated workflow \`.github/workflows/sgd-source-audit.yml\` runs on PRs in
 
 The first real run against the exact pinned revision processed 127 dialogue shards plus schema and three pinned comparison families (133 files, 454,669,100 bytes total). It parsed 16,142 dialogues and 164,982 USER turns, found 118,261 unique normalized USER texts and 9,297 exact duplicate-text groups. All 16,142 dialogue IDs were unique. The audit found 9,212 duplicate-text groups spanning multiple dialogues and 1,410 repeat rows within dialogues. These are source-text statistics, not an instruction to delete repeated turns.
 
-The first run also found exact overlaps with CLINC in-scope, HINT3 train and SLURP train, but no CLINC OOS train text matches. Those totals remain exact-string counts only. **Service-level attribution from the first report is superseded**: the initial fallback assigned turns without an \`INFORM_INTENT\` to every service in their parent dialogue, which can over-attribute multi-service dialogues. The parser now attributes overlaps only to \`frame.service\` values on that particular USER turn and separately counts rows with no service frame. The corrected report must be used for all service-specific overlap conclusions.
+The corrected train-only run found exact overlaps with CLINC in-scope, HINT3 train and SLURP train, but no CLINC OOS train text matches. These are exact normalized-string matches only; they do not prove semantic leakage, source copying, or intent equivalence. **Service-level attribution from the first report is superseded**: its fallback assigned turns without an INFORM_INTENT to every service in their parent dialogue. The corrected parser uses only frame.service values on that specific USER turn and separately reports un-attributed and multi-service rows.
 
-The first report's summary: 26 observed services / 16 domains; 52 observed service-intent pairs vs 53 declared in the train schema; 37 observed domain-intent pairs vs 38 declared. These counts should be rechecked against the rerun after the frame-service attribution correction. The report contains no utterance text.
+Corrected overlap results:
+
+| Comparison set | Matching USER-turn rows | Unique normalized texts | Affected SGD dialogues | Generic-phrase rows | Non-generic rows | Rows with multiple frame services |
+|---|---:|---:|---:|---:|---:|---:|
+| CLINC in-scope train | 1,094 | 49 | 938 | 930 | 164 | 19 |
+| CLINC OOS train | 0 | 0 | 0 | 0 | 0 | 0 |
+| HINT3 v1 train | 446 | 7 | 408 | 445 | 1 | 18 |
+| SLURP train | 19 | 8 | 19 | 18 | 1 | 1 |
+
+No matched row was missing its USER-turn frame service. The generic-phrase heuristic is only a descriptive screen (normalised text length at most 20 characters and at most three whitespace-delimited tokens), not a semantic classifier. In particular, 930/1,094 CLINC matches, 445/446 HINT3 matches and 18/19 SLURP matches satisfy that heuristic. The non-generic matches should be reviewed individually before any OOS use.
+
+The run parsed 16,142 dialogues and 164,982 USER turns. All 16,142 dialogue IDs were unique. It found 118,261 unique normalized USER texts, 9,297 exact duplicate-text groups, 9,212 groups crossing dialogue boundaries and 1,410 repeat rows within dialogues. The total 46,721 repeated excess USER-turn rows equal 45,311 extra dialogue appearances across cross-dialogue duplicate groups plus 1,410 within-dialogue repeats. These are source-text statistics, not an instruction to delete repeated turns.
+
+The train partition included 26/26 schema services and 16/16 schema domains. It observed 52 of the 53 declared service-intent pairs and 37 of the 38 declared domain-intent pairs. The schema pair Movies_1::BuyMovieTickets was not observed in the train USER-turn INFORM_INTENT actions; this is a train-partition observation, not proof that the intent is absent from dev/test. The report contains no raw utterance text.
 
 ## Run
 
