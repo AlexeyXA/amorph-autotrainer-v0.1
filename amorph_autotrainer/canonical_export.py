@@ -83,6 +83,116 @@ def _source_map(manifest: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return result
 
 
+def preflight_export_authorization(
+    manifest_path: str | Path,
+    source_ids: list[str],
+) -> dict[str, Any]:
+    """Report export blockers from the registry only; never opens source payloads."""
+    if not source_ids or len(source_ids) != len(set(source_ids)):
+        raise CanonicalExportError("Select one or more unique source ids.")
+    manifest = _load_manifest(manifest_path)
+    sources = _source_map(manifest)
+
+    global_blockers: list[str] = []
+    ingestion_authorized = manifest.get("ingestion_authorized") is True
+    training_not_started = manifest.get("training_started") is False
+    if not ingestion_authorized:
+        global_blockers.append("ingestion_authorized is not explicitly true")
+    if not training_not_started:
+        global_blockers.append("training_started is not explicitly false")
+
+    checks: list[dict[str, Any]] = []
+    for source_id in source_ids:
+        blockers: list[str] = []
+        source = sources.get(source_id)
+        if source is None:
+            checks.append({
+                "source_id": source_id,
+                "adapter_supported": source_id in _SUPPORTED,
+                "source_found": False,
+                "export_authorized": False,
+                "license_review_status": None,
+                "file_pin_status": "not_checked",
+                "blockers": ["source record is missing"],
+                "can_export": False,
+            })
+            continue
+
+        adapter_supported = source_id in _SUPPORTED
+        if not adapter_supported:
+            blockers.append("no approved canonical adapter")
+        if source.get("export_authorized") is not True:
+            blockers.append("export_authorized is not explicitly true")
+        if source.get("license_review_status") != "approved":
+            blockers.append("license_review_status is not 'approved'")
+        if not isinstance(source.get("license"), str) or not source["license"].strip():
+            blockers.append("license statement is missing")
+        repository = source.get("repo")
+        commit = source.get("commit")
+        if (
+            not isinstance(repository, str)
+            or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository)
+            or not isinstance(commit, str)
+            or not _SHA1.fullmatch(commit)
+        ):
+            blockers.append("repository or immutable commit pin is invalid")
+
+        file_pin_status = "not_checked"
+        if adapter_supported:
+            try:
+                pins = _file_pins(source)
+                if source_id == "sgd":
+                    dialogue_paths = sorted(
+                        path for path in pins if _SGD_DIALOGUE.fullmatch(path)
+                    )
+                    expected_dialogues = [
+                        f"train/dialogues_{index:03d}.json" for index in range(1, 128)
+                    ]
+                    if dialogue_paths != expected_dialogues or "train/schema.json" not in pins:
+                        raise CanonicalExportError(
+                            "SGD requires train/schema.json and all 127 contiguous train shards"
+                        )
+                else:
+                    expected = _EXPECTED_FILES.get(source_id, set())
+                    missing = expected - set(pins)
+                    if missing:
+                        raise CanonicalExportError(
+                            f"required pinned train files are missing: {sorted(missing)}"
+                        )
+                file_pin_status = "complete"
+            except CanonicalExportError as exc:
+                blockers.append(f"file pin validation failed: {exc}")
+                file_pin_status = "invalid"
+
+        checks.append({
+            "source_id": source_id,
+            "adapter_supported": adapter_supported,
+            "source_found": True,
+            "repository": source.get("repo"),
+            "commit": source.get("commit"),
+            "export_authorized": source.get("export_authorized") is True,
+            "license_review_status": source.get("license_review_status"),
+            "license_statement_present": isinstance(source.get("license"), str) and bool(source["license"].strip()),
+            "file_pin_status": file_pin_status,
+            "blockers": blockers,
+            "can_export": not blockers and not global_blockers,
+        })
+
+    can_export = not global_blockers and all(item["can_export"] for item in checks)
+    return {
+        "preflight_status": "ready" if can_export else "blocked",
+        "can_export": can_export,
+        "global_authorization": {
+            "ingestion_authorized": ingestion_authorized,
+            "training_started_false": training_not_started,
+            "blockers": global_blockers,
+        },
+        "sources": checks,
+        "source_payloads_read": False,
+        "canonical_rows_written": False,
+    }
+
+
 def _authorize(manifest: dict[str, Any], source_ids: list[str]) -> dict[str, dict[str, Any]]:
     if manifest.get("ingestion_authorized") is not True:
         raise ExportAuthorizationError(
