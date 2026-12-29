@@ -443,3 +443,40 @@ def test_taskmaster_group_identity_must_follow_conversation_id(tmp_path):
 
     with pytest.raises(SourceAuditError, match="group_id must reconstruct the indivisible Taskmaster-2 conversation_id"):
         audit_source_duplicates(manifest_path, rows_path)
+
+
+def test_explicit_lineage_only_source_without_files_does_not_block_audit(tmp_path):
+    manifest_path = tmp_path / "manifest.json"
+    rows_path = tmp_path / "rows.jsonl"
+    manifest = make_manifest(manifest_path)
+    manifest["source_records"].append({
+        "id": "bavard_meta",
+        "repo": "bavard-ai/nlu-meta-dataset",
+        "commit": "d" * 40,
+        "license": "mixed; inspect upstream source-specific licenses",
+        "role": "lineage_index_only_not_independent",
+    })
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    write_jsonl(rows_path, [row()])
+
+    report = audit_source_duplicates(manifest_path, rows_path)
+
+    assert report["audit_status"] == "complete"
+    assert report["rows_by_source"] == {"source_a": 1}
+
+
+def test_non_lineage_source_without_files_still_fails_closed(tmp_path):
+    manifest_path = tmp_path / "manifest.json"
+    rows_path = tmp_path / "rows.jsonl"
+    manifest = make_manifest(manifest_path)
+    manifest["source_records"].append({
+        "id": "missing_payload",
+        "repo": "owner/missing-payload",
+        "commit": "d" * 40,
+        "license": "CC BY 4.0",
+    })
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    write_jsonl(rows_path, [row()])
+
+    with pytest.raises(SourceAuditError, match="files must be a list"):
+        audit_source_duplicates(manifest_path, rows_path)
