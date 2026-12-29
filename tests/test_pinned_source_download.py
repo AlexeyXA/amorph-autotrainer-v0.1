@@ -297,7 +297,7 @@ def test_materialize_returns_named_input_paths_and_all_verified_hash_records(tmp
             "path": item["path"],
             "size_bytes": item["size_bytes"],
             "git_blob_sha": item["git_blob_sha"],
-            "raw_sha256": item["raw_sha256"],
+            "raw_sha256": item["expected_raw_sha256"],
         }
 
     monkeypatch.setattr(pinned_source_download, "download_pinned_file", fake_download)
