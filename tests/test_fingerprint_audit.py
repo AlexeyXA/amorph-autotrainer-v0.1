@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import json
 from pathlib import Path
 
@@ -131,7 +132,7 @@ def make_source_registry(manifest: dict) -> dict:
                 "repo": "google-research-datasets/dstc8-schema-guided-dialogue",
                 "commit": manifest["sgd_commit"],
                 "train_dialogue_tree_sha": manifest["sgd_train_tree_sha"],
-                "files": manifest["sgd_train_files"],
+                "files": copy.deepcopy(manifest["sgd_train_files"]),
             }
         ]
     }
