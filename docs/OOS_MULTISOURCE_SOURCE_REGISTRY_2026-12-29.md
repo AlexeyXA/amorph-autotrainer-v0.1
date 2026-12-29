@@ -24,6 +24,31 @@ The CLINC150 confirmatory experiment in PR #33 remains a frozen D=FAIL. This reg
 | Taskmaster-2 | google-research-datasets/Taskmaster@d92cb6af3005f1dc09c39e75e7daf4a04905e00b | 17,289 dialogs; 7 domains | CC BY 4.0 | Dialogue-level candidate; preserve conversation IDs |
 | Bavard NLU Meta-Dataset | bavard-ai/nlu-meta-dataset@aaf7081616bfe0e5fd1360c0122ad46802fdd99e | 84,212 utterances; 78 domains; 1,629 intents | Per-source mixed licensing in derivative pack | Lineage index only; not independent evidence |
 
+## Targeted GPT second-pass crosswalk review (2026-12-29)
+
+The CSV now includes four additional columns: \`gpt_secondary_review_status\`, \`gpt_secondary_recommendation\`, \`gpt_secondary_clinc_labels\`, and \`gpt_secondary_rationale\`. A targeted second pass recorded provisional recommendations for 16 rows. The original \`initial_mapping_status\` and \`candidate_clinc_labels\` fields remain unchanged.
+
+| CSV line | Source / intent | Second-pass recommendation | Reason |
+|---:|---|---|---|
+| 29 | SGD / Music.LookupMusic | Move to unmapped | Song discovery/recommendation is not the same as song identification or next-track control. |
+| 46 | SGD / Payment.MakePayment | Narrow to \`transfer\` | Schema says sending money to friends; \`pay_bill\` is a false additional anchor. |
+| 106 | Banking77 / card_payment_wrong_exchange_rate | Narrow to \`exchange_rate\` | Remove \`international_fees\`; a rate error is not itself an international fee. |
+| 114 | Banking77 / lost_or_stolen_card | Narrow to \`report_lost_card\` | Keep physical card loss/theft separate from fraud transactions. |
+| 116 | Banking77 / pin_blocked | Replace with \`account_blocked\` | Locked-account examples fit better than changing/forgetting a PIN; still provisional. |
+| 120 | Banking77 / cancel_transfer | Move to unmapped | Reversing a financial transfer is not initiating a transfer or a generic cancel command. |
+| 123 | Banking77 / card_payment_fee_charged | Move to unmapped | Examples are generic card-use fees; CLINC \`international_fees\` is specifically international. |
+| 141 | Banking77 / passcode_forgotten | Move to unmapped | App/password recovery is not CLINC factory/settings reset or card PIN change. |
+| 159 | Banking77 / receiving_money | Narrow to \`direct_deposit\` | Pinned example is salary receipt; generic transfer is not the same intent. |
+| 167 | Banking77 / wrong_exchange_rate_for_cash_withdrawal | Narrow to \`exchange_rate\` | Remove \`international_fees\` as a non-equivalent anchor. |
+| 175 | Banking77 / cash_withdrawal_charge | Move to unmapped | Generic ATM fee is not an international transaction fee. |
+| 223 | SLURP / datetime_query | Keep composite mapping quarantined for review | The source class mixes date, time and time-zone requests; inspect per-utterance labels. |
+| 227 | SLURP / music_query | Narrow to \`what_song\` | Examples ask what is playing / song or artist identity; \`next_song\` is playback control. |
+| 256 | SLURP / cooking_query | Keep \`recipe\` provisional; mark low support | Only four pinned training examples; do not treat as powered class. |
+| 286 | HINT3 Curekart / PAYMENT_AND_BILL | Move to unmapped | Examples are e-commerce invoices/order payments and deducted funds, not bank/utility bills. |
+| 300 | HINT3 Powerplay11 / CHECK_DEPOSIT_STATUS | Narrow to \`transactions\` only | This is a fantasy-sports wallet deposit, not payroll \`direct_deposit\`; \`transactions\` remains weak. |
+
+These are **GPT second-pass recommendations only**, not an independent review. The CSV retains the first-pass mapping intact. Grok must independently confirm, reject or amend each proposal; owner adjudication remains outstanding. No row is approved for training by this section.
+
 ## Important lineage and version cautions
 
 1. CLINC data_oos_plus is not a disjoint sample from data_full. It has the same 15,000 in-scope train rows and 250 versus 100 OOS train rows. Do not concatenate the two releases as if they were independent.
@@ -74,3 +99,15 @@ Every derived row must preserve source_id, repository, commit, file path, Git bl
 Git blob SHA-1 pins repository object identity but is not a substitute for raw-file SHA-256. Files without a computed raw SHA-256 remain not ingestion-ready.
 
 **Current decision: no data ingestion and no model training.** Next steps are independent Grok review, source/license reconciliation, SHA-256 completion, duplicate/lineage audit and a frozen group-level split.
+
+
+## Companion exact-duplicate audit
+
+The follow-up read-only exact-text and group-identity audit is recorded in:
+- `docs/OOS_MULTISOURCE_DUPLICATE_AUDIT_2026-12-29.md` — methodology, counts, blockers and split policy.
+- `data/manifests/oos_duplicate_audit.v0.1.json` — machine-readable findings.
+- The 384-row intent inventory has source-specific audit notes, but all labels remain provisional.
+
+Key results: 102 SLURP train rows exactly match CLINC in-scope train; HINT3 has 19 exact normalized texts shared between its original train/test and 29 cross-bot duplicate text groups; Taskmaster-2 has 15 non-identical repeated `conversation_id` records in seven raw JSON arrays. The CLINC `data_oos_plus` OOS list shares 99 of the 100 `data_full` OOS texts and adds 151 new unique texts while omitting one base OOS text.
+
+See the companion audit for the full limitations. Fuzzy/semantic duplicate search is not complete, SGD utterances were not scanned, and the audit does not authorize data ingestion or model training.

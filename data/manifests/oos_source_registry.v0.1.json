@@ -34,7 +34,12 @@
       "statistics": {
         "in_scope_train": 15000,
         "oos_train": 250,
-        "classes": 150
+        "classes": 150,
+        "oos_unique_normalized_texts": 250,
+        "exact_oos_texts_shared_with_data_full": 99,
+        "exact_oos_texts_new_vs_data_full": 151,
+        "data_full_oos_texts_absent_from_oos_plus": 1,
+        "in_scope_train_exactly_identical_to_data_full": true
       },
       "files": [
         {
@@ -158,7 +163,12 @@
         "train_intents": 91,
         "scenarios": 18,
         "dev_rows": 2033,
-        "test_rows": 2974
+        "test_rows": 2974,
+        "train_unique_normalized_texts": 11502,
+        "train_duplicate_rows_beyond_unique": 12,
+        "exact_normalized_train_rows_matching_clinc_in_scope": 102,
+        "matching_clinc_intent_count": 26,
+        "exact_normalized_train_rows_matching_clinc_oos_train": 0
       },
       "files": [
         {
@@ -213,7 +223,18 @@
           "powerplay11": 59,
           "sofmattress": 21
         },
-        "test_rows": 2371
+        "test_rows": 2371,
+        "train_unique_normalized_texts": 1371,
+        "train_duplicate_rows_beyond_unique": 28,
+        "train_duplicate_text_groups": 27,
+        "test_unique_normalized_texts": 2306,
+        "test_duplicate_rows_beyond_unique": 65,
+        "test_duplicate_text_groups": 23,
+        "exact_normalized_texts_shared_between_official_train_and_test": 19,
+        "exact_normalized_text_groups_repeated_across_bots_all_splits": 29,
+        "exact_test_rows_matching_slurp_train": 4,
+        "exact_test_rows_matching_clinc_in_scope": 1,
+        "exact_train_rows_matching_clinc_or_slurp": 0
       },
       "files": [
         {
@@ -271,7 +292,33 @@
           "flights": 2481,
           "music": 1602,
           "sports": 3478
-        }
+        },
+        "json_array_records_total": 17304,
+        "unique_conversation_ids_total": 17289,
+        "duplicate_conversation_id_records": 15,
+        "json_array_records_by_domain": {
+          "flights": 2481,
+          "food-ordering": 1050,
+          "hotels": 2357,
+          "movies": 3056,
+          "music": 1603,
+          "restaurant-search": 3276,
+          "sports": 3481
+        },
+        "duplicate_conversation_id_records_by_domain": {
+          "flights": 0,
+          "food-ordering": 0,
+          "hotels": 2,
+          "movies": 9,
+          "music": 1,
+          "restaurant-search": 0,
+          "sports": 3
+        },
+        "observed_user_turns": 157516,
+        "unique_normalized_user_turn_texts": 101676,
+        "repeated_user_turn_rows_beyond_unique": 55840,
+        "repeated_user_turn_text_groups": 7179,
+        "exact_user_turn_overlap_with_clinc_train_oos_slurp_train_hint3_train": 0
       },
       "files": [
         {
@@ -401,7 +448,25 @@
       "grok": "pending",
       "adjudication": "not_started"
     },
-    "note": "Counts describe inventory rows, not independent utterances or confirmed OOS labels."
+    "note": "Counts describe inventory rows, not independent utterances or confirmed OOS labels.",
+    "secondary_gpt_review": {
+      "date": "2026-12-29",
+      "rows_with_targeted_second_pass": 16,
+      "rows_not_second_passed": 368,
+      "recommendations": {
+        "MOVE_TO_UNMAPPED": 6,
+        "NARROW_ANCHOR": 7,
+        "REPLACE_ANCHOR": 1,
+        "KEEP_PROVISIONAL_LOW_SUPPORT": 1,
+        "KEEP_COMPOSITE_REVIEW": 1
+      },
+      "original_initial_mapping_fields_preserved": true,
+      "gpt_secondary_review_status_column": "GPT_SECOND_PASS_PROVISIONAL / NOT_REVIEWED",
+      "reviewer_grok": "pending",
+      "adjudication": "not_started",
+      "approval_status": "none",
+      "note": "This is a targeted second pass by the same GPT reviewer, not an independent review and not ground truth. Recommendations live in separate CSV columns; initial_mapping_status and candidate_clinc_labels are unchanged. Grok and owner adjudication remain required before any relabeling, ingestion or training."
+    }
   },
   "raw_hash_audit": {
     "date": "2026-12-29",
@@ -426,7 +491,7 @@
     "files_still_unhashed": [
       "massive|official S3 release archive"
     ],
-    "note": "An earlier intermediate hash pass was invalidated before this final update; current values come from the verified implementation and passed both validation vectors.",
+    "note": "Current file hashes were recalculated with SHA-256 verified against the standard 'abc' vector and the previously recorded CLINC data_full SHA-256. An earlier intermediate hash pass was invalidated before this final update.",
     "taskmaster_sha256_revalidation": {
       "status": "corrected_after_raw_byte_revalidation",
       "note": "The seven Taskmaster-2 SHA-256 values written in commit ce90bc99c8067720636a0fd22dbfb7a7d53adaa1 did not match the raw bytes retrieved from the pinned files. The earlier raw-byte SHA-256 values have been restored after recalculating movies.json independently and verifying the Git blob SHA-1 against GitHub; the SHA-256 implementation also matches standard single-block and multi-block test vectors. A fresh audit of all seven should be run from a separate local environment before any corpus ingestion.",
@@ -444,5 +509,72 @@
         "TM-2-2020/data/sports.json": "0673e48989df3b9d5e0784a96f5c4ab6627de353ab4baa07a63b830294efdbf9"
       }
     }
+  },
+  "source_overlap_audit": {
+    "audit_date": "2026-12-29",
+    "normalization": "Unicode NFKC, lowercase, whitespace collapse, trim; punctuation retained.",
+    "exact_match_only": true,
+    "fuzzy_or_semantic_similarity_run": false,
+    "findings": {
+      "clinc_oos_plus_vs_data_full": {
+        "oos_plus_unique": 250,
+        "shared_exact": 99,
+        "new_unique": 151,
+        "data_full_oos_missing_from_plus": 1,
+        "in_scope_train_exactly_identical": true
+      },
+      "slurp_train_vs_clinc": {
+        "slurp_rows": 11514,
+        "unique_texts": 11502,
+        "duplicate_rows_beyond_unique": 12,
+        "clinc_in_scope_exact_match_rows": 102,
+        "affected_slurp_intents": 26,
+        "clinc_oos_train_exact_match_rows": 0
+      },
+      "hint3": {
+        "train_rows": 1399,
+        "train_unique_texts": 1371,
+        "train_duplicate_rows": 28,
+        "train_duplicate_text_groups": 27,
+        "test_rows": 2371,
+        "test_unique_texts": 2306,
+        "test_duplicate_rows": 65,
+        "test_duplicate_text_groups": 23,
+        "train_test_shared_exact_texts": 19,
+        "duplicate_text_groups_across_bots": 29,
+        "test_to_slurp_exact_rows": 4,
+        "test_to_clinc_in_scope_exact_rows": 1,
+        "train_to_clinc_or_slurp_exact_rows": 0
+      },
+      "taskmaster2": {
+        "raw_json_records": 17304,
+        "unique_conversation_ids": 17289,
+        "duplicate_conversation_id_records": 15,
+        "duplicate_ids_have_nonidentical_records": true,
+        "user_turns": 157516,
+        "unique_normalized_user_turns": 101676,
+        "repeated_user_turn_rows": 55840,
+        "repeated_user_turn_text_groups": 7179,
+        "exact_cross_source_user_turn_matches_to_clinc_slurp_hint3_train": 0
+      }
+    },
+    "not_audited_yet": [
+      "SGD utterance files (schema files only were pinned/read)",
+      "HWU utterance CSV cross-corpus duplicates",
+      "Banking77 cross-corpus duplicates",
+      "MASSIVE official release archive",
+      "Bavard derivative row-level lineage and duplicate audit"
+    ],
+    "restrictions": [
+      "Do not use source domain alone as ground-truth OOS.",
+      "Do not merge CLINC data_full and data_oos_plus as independent data.",
+      "Exclude or quarantine SLURP rows with exact CLINC in-scope collisions before any OOS pool.",
+      "Keep HINT3 original splits separate; 19 exact train/test text collisions mean its test split is not a clean independent holdout.",
+      "Resolve duplicate Taskmaster conversation_id variants before counting or splitting; retain conversation_id as indivisible group.",
+      "Repeated generic Taskmaster user turns are not automatically duplicate dialogues; split by dialogue/source group, not utterance row."
+    ],
+    "report_markdown": "docs/OOS_MULTISOURCE_DUPLICATE_AUDIT_2026-12-29.md",
+    "machine_readable": "data/manifests/oos_duplicate_audit.v0.1.json",
+    "intent_inventory_annotated": true
   }
 }
