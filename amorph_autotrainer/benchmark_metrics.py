@@ -76,13 +76,15 @@ def per_class_classification_metrics_with_uncertainty(
     *,
     y_true: Sequence[Hashable] | np.ndarray,
     y_pred: Sequence[Hashable] | np.ndarray,
-    eligible_training_support_by_label: Mapping[Hashable, int],
+    train_split_support_by_label: Mapping[Hashable, int],
     reporting_support_floor: int = 30,
 ) -> list[dict[str, Any]]:
     """Return per-label precision/recall with Wilson intervals and support flags.
 
     These are descriptive estimates on the supplied holdout. The reporting
     support floor is not an acceptance rule or a guarantee of statistical power.
+    train_split_support_by_label must count the actual AMORPH train partition,
+    not the larger prepared fit pool before its internal split.
     """
     true_array = np.asarray(y_true)
     pred_array = np.asarray(y_pred)
@@ -97,16 +99,16 @@ def per_class_classification_metrics_with_uncertainty(
     if reporting_support_floor < 1:
         raise ValueError("reporting_support_floor must be >= 1")
 
-    for label, count in eligible_training_support_by_label.items():
+    for label, count in train_split_support_by_label.items():
         if isinstance(count, bool) or not isinstance(count, (int, np.integer)) or int(count) < 0:
             raise ValueError(
-                f"eligible training support for label {label!r} must be a non-negative integer"
+                f"train split support for label {label!r} must be a non-negative integer"
             )
 
     label_universe = (
         set(true_array.tolist())
         | set(pred_array.tolist())
-        | {label for label, count in eligible_training_support_by_label.items() if int(count) > 0}
+        | {label for label, count in train_split_support_by_label.items() if int(count) > 0}
     )
     labels = sorted(label_universe, key=lambda value: (type(value).__name__, str(value)))
     rows: list[dict[str, Any]] = []
@@ -122,7 +124,7 @@ def per_class_classification_metrics_with_uncertainty(
         f1 = (2.0 * true_positive / f1_denominator) if f1_denominator else None
         rows.append({
             "label": str(label),
-            "eligible_training_support": int(eligible_training_support_by_label.get(label, 0)),
+            "train_split_support": int(train_split_support_by_label.get(label, 0)),
             "true_support": true_support,
             "predicted_support": predicted_support,
             "true_positive": true_positive,
