@@ -78,9 +78,465 @@
     },
     "train_test_shared_exact_texts": 19,
     "cross_bot_duplicate_text_groups": 29,
-    "exact_train_rows_matching_clinc_or_slurp": 0,
+    "exact_train_rows_matching_clinc_or_slurp": 19,
     "exact_test_rows_matching_slurp_train": 4,
-    "exact_test_rows_matching_clinc_in_scope": 1
+    "exact_test_rows_matching_clinc_in_scope": 1,
+    "cross_source_train_exact_match_recheck": {
+      "method": "Independent second pass over exact pinned HINT3 train CSVs, CLINC data_full train/oos_train and SLURP train; Unicode NFKC, lowercase, whitespace collapse, trim; punctuation retained.",
+      "clinc_in_scope_exact_match_rows": 12,
+      "clinc_in_scope_unique_texts": 11,
+      "clinc_oos_train_exact_match_rows": 0,
+      "slurp_train_exact_match_rows": 11,
+      "slurp_train_unique_texts": 11,
+      "row_identities_matching_both_clinc_and_slurp": 4,
+      "distinct_hint3_train_rows_affected": 19,
+      "distinct_normalized_texts_across_match_sets": 18,
+      "by_bot": {
+        "curekart": {
+          "union_rows": 1,
+          "clinc_in_scope_rows": 0,
+          "slurp_train_rows": 1,
+          "both_sources_rows": 0
+        },
+        "powerplay11": {
+          "union_rows": 14,
+          "clinc_in_scope_rows": 9,
+          "slurp_train_rows": 8,
+          "both_sources_rows": 3
+        },
+        "sofmattress": {
+          "union_rows": 4,
+          "clinc_in_scope_rows": 3,
+          "slurp_train_rows": 2,
+          "both_sources_rows": 1
+        }
+      },
+      "row_refs": [
+        {
+          "bot": "curekart",
+          "file": "dataset/v1/train/curekart_train.csv",
+          "csv_lines": [
+            151
+          ],
+          "matched_against": [
+            "slurp_train"
+          ]
+        },
+        {
+          "bot": "powerplay11",
+          "file": "dataset/v1/train/powerplay11_train.csv",
+          "csv_lines": [
+            94,
+            399,
+            402,
+            404,
+            415,
+            449
+          ],
+          "matched_against": [
+            "clinc_in_scope"
+          ]
+        },
+        {
+          "bot": "powerplay11",
+          "file": "dataset/v1/train/powerplay11_train.csv",
+          "csv_lines": [
+            446,
+            447,
+            450,
+            451,
+            455
+          ],
+          "matched_against": [
+            "slurp_train"
+          ]
+        },
+        {
+          "bot": "powerplay11",
+          "file": "dataset/v1/train/powerplay11_train.csv",
+          "csv_lines": [
+            452,
+            453,
+            454
+          ],
+          "matched_against": [
+            "clinc_in_scope",
+            "slurp_train"
+          ]
+        },
+        {
+          "bot": "sofmattress",
+          "file": "dataset/v1/train/sofmattress_train.csv",
+          "csv_lines": [
+            265,
+            278
+          ],
+          "matched_against": [
+            "clinc_in_scope"
+          ]
+        },
+        {
+          "bot": "sofmattress",
+          "file": "dataset/v1/train/sofmattress_train.csv",
+          "csv_lines": [
+            213
+          ],
+          "matched_against": [
+            "slurp_train"
+          ]
+        },
+        {
+          "bot": "sofmattress",
+          "file": "dataset/v1/train/sofmattress_train.csv",
+          "csv_lines": [
+            271
+          ],
+          "matched_against": [
+            "clinc_in_scope",
+            "slurp_train"
+          ]
+        }
+      ],
+      "caveat": "Literal exact normalized-text overlaps only. Most are generic short greetings, acknowledgements or negation; exact lexical equality does not prove common lineage, semantic-equivalent intent or data leakage. The earlier zero was incorrect. An intermediate 22-row estimate was also incorrect: four row identities match both reference corpora, so the union is 12 + 11 - 4 = 19 distinct HINT3 rows."
+    },
+    "exact_train_rows_matching_clinc_or_slurp_scope": "Distinct HINT3 train rows matching either CLINC in-scope train or SLURP train; CLINC OOS overlap is zero.",
+    "shared_text_row_refs": [
+      {
+        "train": [
+          "curekart",
+          "dataset/v1/train/curekart_train.csv",
+          138,
+          "FRANCHISE"
+        ],
+        "test": [
+          [
+            "curekart",
+            "dataset/v1/test/curekart_test.csv",
+            175,
+            "FRANCHISE"
+          ]
+        ]
+      },
+      {
+        "train": [
+          "curekart",
+          "dataset/v1/train/curekart_train.csv",
+          30,
+          "CANCEL_ORDER"
+        ],
+        "test": [
+          [
+            "sofmattress",
+            "dataset/v1/test/sofmattress_test.csv",
+            102,
+            "CANCEL_ORDER"
+          ]
+        ]
+      },
+      {
+        "train": [
+          "sofmattress",
+          "dataset/v1/train/sofmattress_train.csv",
+          302,
+          "CANCEL_ORDER"
+        ],
+        "test": [
+          [
+            "curekart",
+            "dataset/v1/test/curekart_test.csv",
+            883,
+            "CANCEL_ORDER"
+          ],
+          [
+            "curekart",
+            "dataset/v1/test/curekart_test.csv",
+            905,
+            "CANCEL_ORDER"
+          ]
+        ]
+      },
+      {
+        "train": [
+          "curekart",
+          "dataset/v1/train/curekart_train.csv",
+          27,
+          "CANCEL_ORDER"
+        ],
+        "test": [
+          [
+            "sofmattress",
+            "dataset/v1/test/sofmattress_test.csv",
+            229,
+            "CANCEL_ORDER"
+          ]
+        ]
+      },
+      {
+        "train": [
+          "powerplay11",
+          "dataset/v1/train/powerplay11_train.csv",
+          93,
+          "CHAT_WITH_AN_AGENT"
+        ],
+        "test": [
+          [
+            "curekart",
+            "dataset/v1/test/curekart_test.csv",
+            24,
+            "CHAT_WITH_AGENT"
+          ]
+        ]
+      },
+      {
+        "train": [
+          "powerplay11",
+          "dataset/v1/train/powerplay11_train.csv",
+          102,
+          "CHAT_WITH_AN_AGENT"
+        ],
+        "test": [
+          [
+            "sofmattress",
+            "dataset/v1/test/sofmattress_test.csv",
+            108,
+            "LEAD_GEN"
+          ]
+        ]
+      },
+      {
+        "train": [
+          "curekart",
+          "dataset/v1/train/curekart_train.csv",
+          86,
+          "CONSULT_START"
+        ],
+        "test": [
+          [
+            "curekart",
+            "dataset/v1/test/curekart_test.csv",
+            510,
+            "CONSULT_START"
+          ]
+        ]
+      },
+      {
+        "train": [
+          "curekart",
+          "dataset/v1/train/curekart_train.csv",
+          91,
+          "CONSULT_START"
+        ],
+        "test": [
+          [
+            "curekart",
+            "dataset/v1/test/curekart_test.csv",
+            722,
+            "CONSULT_START"
+          ],
+          [
+            "curekart",
+            "dataset/v1/test/curekart_test.csv",
+            802,
+            "CONSULT_START"
+          ]
+        ]
+      },
+      {
+        "train": [
+          "sofmattress",
+          "dataset/v1/train/sofmattress_train.csv",
+          5,
+          "EMI"
+        ],
+        "test": [
+          [
+            "curekart",
+            "dataset/v1/test/curekart_test.csv",
+            805,
+            "NO_NODES_DETECTED"
+          ]
+        ]
+      },
+      {
+        "train": [
+          "powerplay11",
+          "dataset/v1/train/powerplay11_train.csv",
+          453,
+          "GREETINGS_DAY"
+        ],
+        "test": [
+          [
+            "curekart",
+            "dataset/v1/test/curekart_test.csv",
+            832,
+            "NO_NODES_DETECTED"
+          ]
+        ]
+      },
+      {
+        "train": [
+          "powerplay11",
+          "dataset/v1/train/powerplay11_train.csv",
+          451,
+          "GREETINGS_DAY"
+        ],
+        "test": [
+          [
+            "curekart",
+            "dataset/v1/test/curekart_test.csv",
+            415,
+            "NO_NODES_DETECTED"
+          ]
+        ]
+      },
+      {
+        "train": [
+          "sofmattress",
+          "dataset/v1/train/sofmattress_train.csv",
+          304,
+          "CANCEL_ORDER"
+        ],
+        "test": [
+          [
+            "curekart",
+            "dataset/v1/test/curekart_test.csv",
+            724,
+            "CANCEL_ORDER"
+          ]
+        ]
+      },
+      {
+        "train": [
+          "curekart",
+          "dataset/v1/train/curekart_train.csv",
+          339,
+          "REFUNDS_RETURNS_REPLACEMENTS"
+        ],
+        "test": [
+          [
+            "curekart",
+            "dataset/v1/test/curekart_test.csv",
+            396,
+            "REFUNDS_RETURNS_REPLACEMENTS"
+          ]
+        ]
+      },
+      {
+        "train": [
+          "sofmattress",
+          "dataset/v1/train/sofmattress_train.csv",
+          147,
+          "LEAD_GEN"
+        ],
+        "test": [
+          [
+            "curekart",
+            "dataset/v1/test/curekart_test.csv",
+            387,
+            "ORDER_TAKING"
+          ]
+        ]
+      },
+      {
+        "train": [
+          "curekart",
+          "dataset/v1/train/curekart_train.csv",
+          336,
+          "REFUNDS_RETURNS_REPLACEMENTS"
+        ],
+        "test": [
+          [
+            "curekart",
+            "dataset/v1/test/curekart_test.csv",
+            117,
+            "REFUNDS_RETURNS_REPLACEMENTS"
+          ]
+        ]
+      },
+      {
+        "train": [
+          "powerplay11",
+          "dataset/v1/train/powerplay11_train.csv",
+          96,
+          "CHAT_WITH_AN_AGENT"
+        ],
+        "test": [
+          [
+            "curekart",
+            "dataset/v1/test/curekart_test.csv",
+            90,
+            "NO_NODES_DETECTED"
+          ],
+          [
+            "curekart",
+            "dataset/v1/test/curekart_test.csv",
+            276,
+            "NO_NODES_DETECTED"
+          ],
+          [
+            "curekart",
+            "dataset/v1/test/curekart_test.csv",
+            431,
+            "NO_NODES_DETECTED"
+          ]
+        ]
+      },
+      {
+        "train": [
+          "curekart",
+          "dataset/v1/train/curekart_train.csv",
+          489,
+          "REFER_EARN"
+        ],
+        "train_additional": [
+          "powerplay11",
+          "dataset/v1/train/powerplay11_train.csv",
+          19,
+          "OFFERS_AND_REFERRALS"
+        ],
+        "test": [
+          [
+            "sofmattress",
+            "dataset/v1/test/sofmattress_test.csv",
+            104,
+            "NO_NODES_DETECTED"
+          ]
+        ]
+      },
+      {
+        "train": [
+          "curekart",
+          "dataset/v1/train/curekart_train.csv",
+          139,
+          "FRANCHISE"
+        ],
+        "test": [
+          [
+            "curekart",
+            "dataset/v1/test/curekart_test.csv",
+            319,
+            "FRANCHISE"
+          ]
+        ]
+      },
+      {
+        "train": [
+          "curekart",
+          "dataset/v1/train/curekart_train.csv",
+          582,
+          "USER_GOAL_FORM"
+        ],
+        "test": [
+          [
+            "curekart",
+            "dataset/v1/test/curekart_test.csv",
+            346,
+            "USER_GOAL_FORM"
+          ]
+        ]
+      }
+    ],
+    "row_reference_format": "Each row reference is [bot, pinned_file_path, 1-based CSV line number including header, label]. Raw utterance text is intentionally omitted."
   },
   "taskmaster2": {
     "raw_json_array_records": 17304,
@@ -115,18 +571,127 @@
     "unique_normalized_user_turns": 101676,
     "repeated_user_turn_rows": 55840,
     "repeated_text_groups": 7179,
-    "exact_cross_source_matches_to_clinc_slurp_hint3_train": 0
+    "exact_cross_source_matches_to_clinc_slurp_hint3_train": 0,
+    "duplicate_ids": [
+      [
+        "hotels",
+        "dlg-3f42c165-8325-4ec6-876a-a3effdf942fd",
+        "hotel-16"
+      ],
+      [
+        "hotels",
+        "dlg-921fa9a4-8cfb-40de-aaa9-8dffdc1bddf2",
+        "hotel-11"
+      ],
+      [
+        "movies",
+        "dlg-038a15a1-2d66-4fc1-adb6-d620264089b0",
+        "movie-2"
+      ],
+      [
+        "movies",
+        "dlg-07734ba8-e0c1-43ab-b42c-7547fa849922",
+        "movie-11"
+      ],
+      [
+        "movies",
+        "dlg-2ed7e398-39d0-4e95-9d75-526f7582e556",
+        "movie-27"
+      ],
+      [
+        "movies",
+        "dlg-35d4c1b4-3c59-4b7d-967d-cfe5afd50cc6",
+        "movie-25"
+      ],
+      [
+        "movies",
+        "dlg-60ec0867-6f1f-4875-ad80-4c6bbcd2b9e7",
+        "movie-15"
+      ],
+      [
+        "movies",
+        "dlg-7081e958-5d73-4a52-9bef-fccdf761597b",
+        "movie-2"
+      ],
+      [
+        "movies",
+        "dlg-85e3ab8a-5e3f-4492-b8e2-cb46c8a2fde1",
+        "movie-20"
+      ],
+      [
+        "movies",
+        "dlg-cd5c1371-17ec-46fb-b73a-101d0da3d548",
+        "movie-18"
+      ],
+      [
+        "movies",
+        "dlg-ff2b8de2-467d-4917-be13-1529765752e9",
+        "movie-19"
+      ],
+      [
+        "music",
+        "dlg-89174425-d57a-4db7-a92b-165c3bff6735",
+        "music-6"
+      ],
+      [
+        "sports",
+        "dlg-75c58f98-b7bc-4c44-b8c4-f9ca1f561c95",
+        "nfl-1"
+      ],
+      [
+        "sports",
+        "dlg-83517b5e-0f1c-4940-b757-728b5b4146ae",
+        "nba-2"
+      ],
+      [
+        "sports",
+        "dlg-aacf7722-19c4-4d9b-8366-c32f6e591336",
+        "mlb-5"
+      ]
+    ],
+    "duplicate_id_format": "[domain, conversation_id, instruction_id]; repeated records are non-identical variants and require adjudication."
   },
   "blockers": [
     "Do not pool CLINC data_full and data_oos_plus as independent data.",
     "Quarantine 102 SLURP train rows that exactly match CLINC in-scope utterances before OOS use.",
     "HINT3 original train/test are not a clean independent split: 19 exact shared text strings.",
-    "Resolve 15 non-identical Taskmaster records sharing repeated conversation_id values before counting/splitting."
+    "Resolve 15 non-identical Taskmaster records sharing repeated conversation_id values before counting/splitting.",
+    "HINT3 train has 19 distinct rows with exact normalized-text overlap to CLINC in-scope and/or SLURP train (12 CLINC rows, 11 SLURP rows, four row identities in both); most are generic short phrases and require semantic/lineage adjudication, not automatic leakage labeling."
   ],
   "not_audited_yet": [
     "SGD utterance files; schemas only were audited.",
     "HWU and Banking77 cross-source exact/near-duplicate scans.",
     "MASSIVE official archive; Bavard derivative row-level lineage."
   ],
-  "no_training_or_tuning": true
+  "no_training_or_tuning": true,
+  "audit_corrections": [
+    {
+      "item": "HINT3 train cross-source exact-overlap count",
+      "prior_value": 0,
+      "corrected_distinct_rows": 22,
+      "reason": "Independent raw pinned-file recheck found exact normalized-text matches omitted from the original audit aggregation.",
+      "raw_category_counts": {
+        "clinc_in_scope_rows": 12,
+        "slurp_train_rows": 11,
+        "intersection_rows": 1
+      },
+      "semantic_conclusion": "No automatic leakage conclusion; many are common generic phrases."
+    }
+  ],
+  "exact_train_rows_matching_clinc_or_slurp_scope": "Distinct HINT3 train rows matching either CLINC in-scope train or SLURP train; CLINC OOS overlap is zero.",
+  "auditCorrections": [
+    {
+      "item": "HINT3 train cross-source exact-overlap row union",
+      "previous_count": 22,
+      "corrected_distinct_rows": 19,
+      "raw_category_counts": {
+        "clinc_in_scope_rows": 12,
+        "slurp_train_rows": 11,
+        "row_identities_in_both": 4
+      },
+      "distinct_normalized_texts": 18,
+      "reason": "The two category counts are row-level counts. Four HINT3 train row identities match both CLINC and SLURP, so the union is 12 + 11 - 4 = 19. An intermediate calculation subtracted only one intersection and was wrong.",
+      "semantic_conclusion": "No automatic leakage conclusion; many are common generic phrases."
+    }
+  ]
 }
