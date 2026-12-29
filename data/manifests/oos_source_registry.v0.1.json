@@ -982,7 +982,7 @@
       },
       "train_dialogue_tree_sha": "e51ac0bf13ec1b3f76533ae2816d47f4012dd911",
       "train_payload_pin_status": "git_blob_and_size_pinned_sha256_pending",
-      "train_payload_audit_policy": "TRAIN ONLY. Preserve dialogue_id as the indivisible group. Do not fetch or use official dev/test utterances for this source pass. Raw SHA-256 must be computed locally from exact pinned bytes before canonical row export."
+      "train_payload_audit_policy": "TRAIN ONLY. Preserve dialogue_id as indivisible group. Do not fetch or use official dev/test utterances for this source pass. Raw SHA-256 must be computed locally from exact pinned bytes before canonical row export."
     },
     {
       "id": "hwu_annotated",
