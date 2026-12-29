@@ -93,6 +93,85 @@ def audit_fingerprint_manifest(
             "SGD train dialogue paths must be ordered and contiguous from 001 through 127."
         )
 
+    dataset_sources = manifest.get("dataset_sources")
+    if not isinstance(dataset_sources, dict) or set(dataset_sources) != set(_DATASET_KEYS):
+        raise FingerprintAuditError(
+            f"dataset_sources keys must be exactly {list(_DATASET_KEYS)}."
+        )
+    expected_dataset_sources = {
+        "clinc_in_scope": ("clinc150_data_full", "train", {"data/data_full.json"}),
+        "clinc_oos": ("clinc150_data_full", "oos_train", {"data/data_full.json"}),
+        "slurp_train": ("slurp_text", "train", {"dataset/slurp/train.jsonl"}),
+        "hint3_train": (
+            "hint3_v1",
+            "train",
+            {
+                "dataset/v1/train/curekart_train.csv",
+                "dataset/v1/train/powerplay11_train.csv",
+                "dataset/v1/train/sofmattress_train.csv",
+            },
+        ),
+    }
+    for dataset_key, (expected_source_id, expected_partition, expected_files) in expected_dataset_sources.items():
+        descriptor = dataset_sources[dataset_key]
+        if not isinstance(descriptor, dict):
+            raise FingerprintAuditError(f"dataset_sources.{dataset_key} must be an object.")
+        if descriptor.get("source_id") != expected_source_id:
+            raise FingerprintAuditError(
+                f"dataset_sources.{dataset_key} source_id must be {expected_source_id!r}."
+            )
+        if descriptor.get("partition") != expected_partition:
+            raise FingerprintAuditError(
+                f"dataset_sources.{dataset_key} partition must be {expected_partition!r}."
+            )
+        if not isinstance(descriptor.get("repository"), str) or not descriptor["repository"]:
+            raise FingerprintAuditError(f"dataset_sources.{dataset_key} repository is missing.")
+        if not isinstance(descriptor.get("commit"), str) or not _SHA1.fullmatch(descriptor["commit"]):
+            raise FingerprintAuditError(f"dataset_sources.{dataset_key} commit is invalid.")
+        if not isinstance(descriptor.get("license"), str) or not descriptor["license"]:
+            raise FingerprintAuditError(f"dataset_sources.{dataset_key} license is missing.")
+        source_files = descriptor.get("files")
+        if not isinstance(source_files, list):
+            raise FingerprintAuditError(f"dataset_sources.{dataset_key}.files must be a list.")
+        source_paths = [item.get("path") for item in source_files if isinstance(item, dict)]
+        if len(source_paths) != len(source_files) or set(source_paths) != expected_files or len(source_paths) != len(expected_files):
+            raise FingerprintAuditError(
+                f"dataset_sources.{dataset_key} has an unexpected pinned file set."
+            )
+        for item in source_files:
+            if (
+                not isinstance(item.get("git_blob_sha"), str)
+                or not _SHA1.fullmatch(item["git_blob_sha"])
+                or not isinstance(item.get("raw_sha256"), str)
+                or not _SHA256.fullmatch(item["raw_sha256"])
+                or type(item.get("size_bytes")) is not int
+                or item["size_bytes"] <= 0
+            ):
+                raise FingerprintAuditError(
+                    f"dataset_sources.{dataset_key} has an invalid file integrity pin."
+                )
+
+    sgd_schema_file = manifest.get("sgd_schema_file")
+    if not isinstance(sgd_schema_file, dict):
+        raise FingerprintAuditError("sgd_schema_file must be an object.")
+    if (
+        sgd_schema_file.get("source_id") != "sgd"
+        or sgd_schema_file.get("path") != "train/schema.json"
+        or sgd_schema_file.get("commit") != sgd_commit
+        or not isinstance(sgd_schema_file.get("repository"), str)
+        or not isinstance(sgd_schema_file.get("git_blob_sha"), str)
+        or not _SHA1.fullmatch(sgd_schema_file["git_blob_sha"])
+        or not isinstance(sgd_schema_file.get("raw_sha256"), str)
+        or not _SHA256.fullmatch(sgd_schema_file["raw_sha256"])
+        or type(sgd_schema_file.get("size_bytes")) is not int
+        or sgd_schema_file["size_bytes"] <= 0
+    ):
+        raise FingerprintAuditError("sgd_schema_file integrity pin is invalid.")
+
+    normalization = manifest.get("normalization")
+    if normalization != "Unicode NFKC + lowercase + whitespace-collapse + trim; punctuation retained.":
+        raise FingerprintAuditError("Fingerprint normalization specification is missing or unsupported.")
+
     registry_audit: dict[str, Any] | None = None
     if source_registry_path is not None:
         try:
@@ -103,15 +182,50 @@ def audit_fingerprint_manifest(
             raise FingerprintAuditError(f"Cannot read source registry: {exc}") from exc
         if not isinstance(registry, dict) or not isinstance(registry.get("source_records"), list):
             raise FingerprintAuditError("Source registry must contain a source_records list.")
-        sgd_records = [
-            item for item in registry["source_records"]
-            if isinstance(item, dict) and item.get("id") == "sgd"
-        ]
-        if len(sgd_records) != 1:
-            raise FingerprintAuditError(
-                f"Expected exactly one SGD source record, found {len(sgd_records)}."
-            )
-        sgd_record = sgd_records[0]
+
+        def unique_source(source_id: str) -> dict[str, Any]:
+            found = [
+                item for item in registry["source_records"]
+                if isinstance(item, dict) and item.get("id") == source_id
+            ]
+            if len(found) != 1:
+                raise FingerprintAuditError(
+                    f"Expected exactly one source record for {source_id!r}, found {len(found)}."
+                )
+            return found[0]
+
+        def check_recorded_file(
+            source_record: dict[str, Any],
+            pin: dict[str, Any],
+            *,
+            source_id: str,
+            file_path: str,
+        ) -> None:
+            files = source_record.get("files")
+            if not isinstance(files, list):
+                raise FingerprintAuditError(f"Source registry files for {source_id!r} are invalid.")
+            matches = [
+                item for item in files
+                if isinstance(item, dict) and item.get("path") == file_path
+            ]
+            if len(matches) != 1:
+                raise FingerprintAuditError(
+                    f"Expected one source-registry pin for {source_id}:{file_path}, found {len(matches)}."
+                )
+            registered = matches[0]
+            registered_blob = registered.get("git_blob_sha") or registered.get("blob_sha") or registered.get("blob")
+            registered_sha = registered.get("raw_sha256") or registered.get("sha256")
+            registered_size = registered.get("size_bytes", registered.get("size"))
+            if (
+                registered_blob != pin.get("git_blob_sha")
+                or registered_sha != pin.get("raw_sha256")
+                or registered_size != pin.get("size_bytes")
+            ):
+                raise FingerprintAuditError(
+                    f"Source-registry file integrity pin mismatch for {source_id}:{file_path}."
+                )
+
+        sgd_record = unique_source("sgd")
         if sgd_record.get("commit") != sgd_commit:
             raise FingerprintAuditError("SGD commit differs between the two manifests.")
         if sgd_record.get("train_dialogue_tree_sha") != train_tree:
@@ -119,12 +233,13 @@ def audit_fingerprint_manifest(
         registry_files = sgd_record.get("files")
         if not isinstance(registry_files, list):
             raise FingerprintAuditError("Source registry SGD files must be a list.")
-        registry_dialogues = {
-            item.get("path"): item for item in registry_files
+        registry_dialogue_items = [
+            item for item in registry_files
             if isinstance(item, dict) and isinstance(item.get("path"), str)
             and _DIALOGUE_PATH.fullmatch(item["path"])
-        }
-        if set(registry_dialogues) != set(paths):
+        ]
+        registry_dialogues = {item["path"]: item for item in registry_dialogue_items}
+        if len(registry_dialogues) != len(registry_dialogue_items) or set(registry_dialogues) != set(paths):
             raise FingerprintAuditError(
                 "SGD dialogue shard file set differs between fingerprint manifest and source registry."
             )
@@ -136,11 +251,52 @@ def audit_fingerprint_manifest(
                 raise FingerprintAuditError(
                     f"SGD pin mismatch between manifests for {item['path']}."
                 )
+
+        dataset_file_references = 0
+        dataset_unique_source_files: set[tuple[str, str, str]] = set()
+        for dataset_key, (expected_source_id, _partition, _expected_files) in expected_dataset_sources.items():
+            descriptor = dataset_sources[dataset_key]
+            source_record = unique_source(expected_source_id)
+            if (
+                descriptor.get("repository") != source_record.get("repo")
+                or descriptor.get("commit") != source_record.get("commit")
+                or descriptor.get("license") != source_record.get("license")
+            ):
+                raise FingerprintAuditError(
+                    f"Dataset source descriptor differs from the registry for {dataset_key}."
+                )
+            for pin in descriptor["files"]:
+                check_recorded_file(
+                    source_record,
+                    pin,
+                    source_id=expected_source_id,
+                    file_path=pin["path"],
+                )
+                dataset_file_references += 1
+                dataset_unique_source_files.add(
+                    (expected_source_id, descriptor["commit"], pin["path"])
+                )
+
+        schema_source_record = unique_source("sgd")
+        if (
+            sgd_schema_file.get("repository") != schema_source_record.get("repo")
+            or sgd_schema_file.get("license") != schema_source_record.get("license")
+        ):
+            raise FingerprintAuditError("SGD schema descriptor differs from the source registry.")
+        check_recorded_file(
+            schema_source_record,
+            sgd_schema_file,
+            source_id="sgd",
+            file_path="train/schema.json",
+        )
         registry_audit = {
             "cross_checked": True,
             "sgd_dialogue_shards_matched": len(paths),
             "sgd_commit_matched": True,
             "sgd_train_tree_sha_matched": True,
+            "sgd_schema_file_matched": True,
+            "dataset_file_references_matched": dataset_file_references,
+            "dataset_unique_source_files_matched": len(dataset_unique_source_files),
         }
 
     schema = manifest.get("schema")
