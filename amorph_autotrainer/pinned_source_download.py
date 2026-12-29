@@ -132,9 +132,9 @@ def build_sgd_download_plan(manifest: dict[str, Any]) -> list[dict[str, Any]]:
         })
 
     # SGD train only: train/schema.json plus train/dialogues_001..N.json.
-    add("sgd", schema[0])
+    add("sgd", schema[0], required_raw_sha=True)
     for pin in sorted(shards, key=lambda item: item["path"]):
-        add("sgd", pin)
+        add("sgd", pin, required_raw_sha=True)
 
     # Comparison sets are explicitly train-only and must have raw SHA-256 pins.
     compare_specs = [
