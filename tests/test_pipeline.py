@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 
 import numpy as np
+import pytest
 import amorph_autotrainer.pipeline as pipeline_module
 
 from amorph_autotrainer.cost import CostConfig
@@ -24,6 +25,19 @@ class _ConstantPredictor:
 
     def predict(self, texts):
         return np.asarray([self.label] * len(texts))
+
+
+class _TargetLabelRecallPredictor:
+    def __init__(self, label_by_text, target_label, other_label):
+        self.label_by_text = label_by_text
+        self.target_label = target_label
+        self.other_label = other_label
+
+    def predict(self, texts):
+        return np.asarray([
+            self.target_label if self.label_by_text[text] == self.target_label else self.other_label
+            for text in texts
+        ])
 
 
 class _TextIdEncoder:
@@ -230,7 +244,10 @@ def test_cli_exit_code_4_when_acceptance_gate_is_underpowered(tmp_path, capsys):
     assert report["selected_candidate_gate"]["passed"] is False
 
 
-def test_aggregate_gate_accept_cannot_override_failed_mandatory_floor(tmp_path, monkeypatch):
+@pytest.mark.parametrize("baseline_passes_floor", [False, True])
+def test_aggregate_gate_accept_cannot_override_failed_mandatory_floor(
+    tmp_path, monkeypatch, baseline_passes_floor
+):
     data_path = create_demo_csv(tmp_path / "gate-conflict.csv", examples_per_class=50)
     with data_path.open("r", encoding="utf-8-sig", newline="") as handle:
         label_by_text = {
@@ -252,7 +269,10 @@ def test_aggregate_gate_accept_cannot_override_failed_mandatory_floor(tmp_path, 
     monkeypatch.setattr(pipeline_module, "split_records", capture_split_records)
 
     def fake_tfidf_fit(cls, train_texts, train_labels, val_texts):
-        model = _ConstantPredictor(wrong_label)
+        model = (
+            _TargetLabelRecallPredictor(label_by_text, target_label, wrong_label)
+            if baseline_passes_floor else _ConstantPredictor(wrong_label)
+        )
         return FittedCandidate(
             name="tfidf", model=model, fit_seconds=0.01,
             val_predict_seconds=0.001, latency_seconds_per_example=0.0001,
@@ -322,11 +342,16 @@ def test_aggregate_gate_accept_cannot_override_failed_mandatory_floor(tmp_path, 
     assert report["proofgate"]["decision_passed"] is True
     assert report["proofgate"]["decision_passed_scope"].startswith("legacy_gate_projection_after_power_and_parity_checks")
     assert report["gate_passed_for_configured_metric"] is True
-    assert report["business_requirements_passed"] is False
     assert report["acceptance_gate_comparison"]["final_strategy"] == "tfidf"
-    assert report["status"] == "task_requirements_not_met"
     assert report["overall_acceptance_passed"] is False
     assert report["task_requirements"]["selected_candidate_acceptance_gate"]["passed"] is False
+    assert report["task_requirements"]["final_model_validation"]["passed"] is baseline_passes_floor
+    assert report["task_requirements"]["final_model_acceptance_gate"]["passed"] is baseline_passes_floor
+    assert report["business_requirements_passed"] is baseline_passes_floor
+    if baseline_passes_floor:
+        assert report["status"] == "baseline_kept_candidate_task_requirements_failed"
+    else:
+        assert report["status"] == "task_requirements_not_met"
 
 
 def test_invalid_zero_runtime_is_rejected_before_any_candidate_or_model_loading(tmp_path, monkeypatch, capsys):
