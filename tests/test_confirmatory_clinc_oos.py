@@ -93,7 +93,7 @@ def test_fixed_confidence_coverage_curve_reports_abstention_without_selecting_th
     assert curve[0]["coverage"] == pytest.approx(1.0)
     assert curve[-1]["coverage"] == pytest.approx(0.0)
     assert curve[0]["abstention_rate"] == pytest.approx(0.0)
-    assert all("report-only" in row["interpretation"] for row in curve)
+    assert all("report-only" in row["interpretation"].lower() for row in curve)
 
 
 def test_confirmatory_verdict_fails_internal_business_rejection_even_if_gate_underpowered():
