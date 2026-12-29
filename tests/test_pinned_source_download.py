@@ -41,6 +41,21 @@ def manifest_fixture() -> dict[str, object]:
         pin("dataset/v1/train/powerplay11_train.csv", b"hint-powerplay"),
         pin("dataset/v1/train/sofmattress_train.csv", b"hint-sofmattress"),
     ]
+    banking_train = pin("banking_data/train.csv", b"text,category\\nhello,greeting\\n")
+    banking_test = pin("banking_data/test.csv", b"text,category\\nheld out,held_out\\n")
+    taskmaster_paths = [
+        "TM-2-2020/data/flights.json",
+        "TM-2-2020/data/food-ordering.json",
+        "TM-2-2020/data/hotels.json",
+        "TM-2-2020/data/movies.json",
+        "TM-2-2020/data/music.json",
+        "TM-2-2020/data/restaurant-search.json",
+        "TM-2-2020/data/sports.json",
+    ]
+    taskmaster_files = [
+        pin(path, ("taskmaster:" + path).encode("utf-8"))
+        for path in taskmaster_paths
+    ]
     total_bytes = len(b"sgd-shard-1") + len(b"sgd-shard-2")
     return {
         "ingestion_authorized": False,
@@ -79,6 +94,20 @@ def manifest_fixture() -> dict[str, object]:
                 "license": "ODbL 1.0 / DBCL 1.0",
                 "files": hint,
             },
+            {
+                "id": "banking77",
+                "repo": "PolyAI-LDN/task-specific-datasets",
+                "commit": "b" * 40,
+                "license": "CC BY 4.0",
+                "files": [banking_train, banking_test],
+            },
+            {
+                "id": "taskmaster2",
+                "repo": "google-research-datasets/Taskmaster",
+                "commit": "d" * 40,
+                "license": "CC BY 4.0",
+                "files": taskmaster_files,
+            },
         ],
     }
 
@@ -100,15 +129,34 @@ def test_download_plan_selects_train_only_and_all_comparison_train_files():
     ]
     assert len([item for item in plan if item["source_id"] == "sgd"]) == 3
     assert len([item for item in plan if item["source_id"] == "hint3_v1"]) == 3
+    assert len([item for item in plan if item["source_id"] == "banking77"]) == 1
+    assert len([item for item in plan if item["source_id"] == "taskmaster2"]) == 7
     assert {item["source_id"] for item in plan} == {
-        "sgd", "clinc150_data_full", "slurp_text", "hint3_v1"
+        "sgd", "clinc150_data_full", "slurp_text", "hint3_v1", "banking77", "taskmaster2"
     }
+    assert not any(
+        item["source_id"] == "banking77" and item["path"] == "banking_data/test.csv"
+        for item in plan
+    )
+    assert all(item["required_raw_sha256"] for item in plan)
     assert not any(
         item["source_id"] == "sgd"
         and (item["path"].startswith("dev/") or item["path"].startswith("test/"))
         for item in plan
     )
     assert all(item["required_raw_sha256"] for item in plan)
+
+
+def test_plan_fails_if_any_taskmaster_domain_pin_is_missing():
+    manifest = manifest_fixture()
+    taskmaster = next(item for item in manifest["source_records"] if item["id"] == "taskmaster2")
+    taskmaster["files"] = [
+        item for item in taskmaster["files"]
+        if item["path"] != "TM-2-2020/data/movies.json"
+    ]
+
+    with pytest.raises(PinnedSourceDownloadError, match="Expected exactly 7 pinned Taskmaster-2 domain files"):
+        build_sgd_download_plan(manifest)
 
 
 def test_plan_fails_if_a_train_shard_is_missing():
