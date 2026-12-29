@@ -413,5 +413,36 @@
       "MASSIVE official S3 release archive: not downloaded; multilingual track remains blocked.",
       "Bavard derived corpus payloads: lineage index only; upstream source payloads are hashed separately where listed."
     ]
+  },
+  "hash_audit": {
+    "method": "SHA-256 over decoded raw bytes fetched from each exact pinned GitHub commit via the Contents API (base64).",
+    "verification": {
+      "standard_vector_abc": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+      "clinc_data_full_expected": "36923c3705a59e08fe9c3883d8bc2dd966ef93e22cb78ac41171782a698d56e0",
+      "clinc_data_full_recomputed": "36923c3705a59e08fe9c3883d8bc2dd966ef93e22cb78ac41171782a698d56e0",
+      "both_pass": true
+    },
+    "files_with_raw_sha256": 16,
+    "files_still_unhashed": [
+      "massive|official S3 release archive"
+    ],
+    "note": "An earlier intermediate hash pass was invalidated before this final update; current values come from the verified implementation and passed both validation vectors.",
+    "taskmaster_sha256_revalidation": {
+      "status": "corrected_after_raw_byte_revalidation",
+      "note": "The seven Taskmaster-2 SHA-256 values written in commit ce90bc99c8067720636a0fd22dbfb7a7d53adaa1 did not match the raw bytes retrieved from the pinned files. The earlier raw-byte SHA-256 values have been restored after recalculating movies.json independently and verifying the Git blob SHA-1 against GitHub; the SHA-256 implementation also matches standard single-block and multi-block test vectors. A fresh audit of all seven should be run from a separate local environment before any corpus ingestion.",
+      "commit_with_mismatching_values": "ce90bc99c8067720636a0fd22dbfb7a7d53adaa1",
+      "values_restored_from_raw_byte_fetch": true,
+      "independently_cross_checked_git_blob_and_sha256_for": "TM-2-2020/data/movies.json",
+      "other_six_values": "previously computed from raw base64-decoded bytes; not independently re-fetched a second time in this correction step",
+      "mismatching_commit_values": {
+        "TM-2-2020/data/flights.json": "0ae510f2fa714beadb8c36d463f1036f1c285b1dee8d766b42ef77ec1c077f2a",
+        "TM-2-2020/data/food-ordering.json": "58a5d35ae201419cb350401f5773c606610e340f5ba60216ef8b0bbdd291793c",
+        "TM-2-2020/data/hotels.json": "158d213e8a95fc678e4077532064a9504f6cb3988e745da5cc506714512cae9a",
+        "TM-2-2020/data/movies.json": "8db15ff72f2f648ae062319180f98dc6bb14f44af85622867f6048f72dae3175",
+        "TM-2-2020/data/music.json": "570f8afdb6b6e85c9810530e4ba3d31323263f662db1addf1ae95e4a14a466c9",
+        "TM-2-2020/data/restaurant-search.json": "41179059b2001ad8ddd4ce179f7a55193ae970b0264139dc6af29024076cfcc6",
+        "TM-2-2020/data/sports.json": "0673e48989df3b9d5e0784a96f5c4ab6627de353ab4baa07a63b830294efdbf9"
+      }
+    }
   }
 }
