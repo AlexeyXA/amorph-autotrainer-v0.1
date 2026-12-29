@@ -81,8 +81,11 @@ def audit_fingerprint_manifest(
         size = item.get("size_bytes")
         if not isinstance(path, str) or not _DIALOGUE_PATH.fullmatch(path):
             raise FingerprintAuditError(f"Invalid SGD train dialogue path: {path!r}.")
+        raw_sha = item.get("raw_sha256")
         if not isinstance(blob, str) or not _SHA1.fullmatch(blob):
             raise FingerprintAuditError(f"Invalid Git blob SHA for {path}.")
+        if not isinstance(raw_sha, str) or not _SHA256.fullmatch(raw_sha):
+            raise FingerprintAuditError(f"Invalid raw SHA-256 pin for {path}.")
         if type(size) is not int or size <= 0:
             raise FingerprintAuditError(f"Invalid byte size for {path}.")
         paths.append(path)
@@ -246,8 +249,13 @@ def audit_fingerprint_manifest(
         for item in train_files:
             registered = registry_dialogues[item["path"]]
             registered_blob = registered.get("git_blob_sha") or registered.get("blob_sha") or registered.get("blob")
+            registered_sha = registered.get("raw_sha256") or registered.get("sha256")
             registered_size = registered.get("size_bytes", registered.get("size"))
-            if registered_blob != item["git_blob_sha"] or registered_size != item["size_bytes"]:
+            if (
+                registered_blob != item["git_blob_sha"]
+                or registered_sha != item["raw_sha256"]
+                or registered_size != item["size_bytes"]
+            ):
                 raise FingerprintAuditError(
                     f"SGD pin mismatch between manifests for {item['path']}."
                 )
@@ -294,6 +302,7 @@ def audit_fingerprint_manifest(
             "sgd_dialogue_shards_matched": len(paths),
             "sgd_commit_matched": True,
             "sgd_train_tree_sha_matched": True,
+            "sgd_dialogue_raw_sha256_pins_matched": len(paths),
             "sgd_schema_file_matched": True,
             "dataset_file_references_matched": dataset_file_references,
             "dataset_unique_source_files_matched": len(dataset_unique_source_files),
