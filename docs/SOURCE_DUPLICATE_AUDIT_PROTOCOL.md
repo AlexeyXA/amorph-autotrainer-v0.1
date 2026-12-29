@@ -71,6 +71,23 @@ The JSON report is still emitted for exit code 3 so blockers can be inspected. A
 - No license interpretation; the registry license decision must be resolved by the project owner/legal review.
 - No training or benchmark execution.
 
+## Reproducible SGD train-only download and audit
+
+\`amorph_autotrainer/pinned_source_download.py\` and \`scripts/audit_sgd_train_only.py\` provide a single bounded runner:
+
+1. Validate the registry's SGD source record, exact \`train/schema.json\` pin, all 127 contiguous \`train/dialogues_001.json\` through \`dialogues_127.json\` pins, the aggregate byte total and the pinned train tree SHA.
+2. Materialize only SGD train payloads plus the exact pinned comparison inputs: CLINC \`data_full.json\`, SLURP \`train.jsonl\`, and the three HINT3 v1 train CSVs.
+3. Stream each file from its immutable repository commit, verify byte size, Git blob SHA-1 and raw SHA-256, and delete partial/mismatching files.
+4. Parse the source in memory and emit only counts, hashes, source IDs, dialogue references and overlap metadata. No raw utterances or source payload files are written to the report or uploaded as workflow artifacts.
+
+The dedicated workflow \`.github/workflows/sgd-source-audit.yml\` runs on PRs into the research source-registry branch or via manual dispatch. The raw source files live only in the ephemeral runner temp directory. The sole uploaded artifact is \`sgd-train-only-audit.json\`, retained for seven days. The workflow does not download SGD official dev/test dialogue payloads and does not ingest rows into AMORPH or train a model.
+
+The first real run against the exact pinned revision processed 127 dialogue shards plus schema and three pinned comparison families (133 files, 454,669,100 bytes total). It parsed 16,142 dialogues and 164,982 USER turns, found 118,261 unique normalized USER texts and 9,297 exact duplicate-text groups. All 16,142 dialogue IDs were unique. The audit found 9,212 duplicate-text groups spanning multiple dialogues and 1,410 repeat rows within dialogues. These are source-text statistics, not an instruction to delete repeated turns.
+
+The first run also found exact overlaps with CLINC in-scope, HINT3 train and SLURP train, but no CLINC OOS train text matches. Those totals remain exact-string counts only. **Service-level attribution from the first report is superseded**: the initial fallback assigned turns without an \`INFORM_INTENT\` to every service in their parent dialogue, which can over-attribute multi-service dialogues. The parser now attributes overlaps only to \`frame.service\` values on that particular USER turn and separately counts rows with no service frame. The corrected report must be used for all service-specific overlap conclusions.
+
+The first report's summary: 26 observed services / 16 domains; 52 observed service-intent pairs vs 53 declared in the train schema; 37 observed domain-intent pairs vs 38 declared. These counts should be rechecked against the rerun after the frame-service attribution correction. The report contains no utterance text.
+
 ## Run
 
 \`\`\`bash
@@ -84,7 +101,7 @@ The script exits non-zero for invalid or unpinned input. A completed report can 
 
 ## Current status
 
-The canonical multi-source row export does not yet exist. The manifest now pins raw SHA-256 for 16 files, but the MASSIVE release archive remains unhashed and SGD dialogue payloads are not yet listed/pinned. This utility therefore has synthetic unit-test coverage only; no external corpus duplicate count is claimed.
+The canonical multi-source row export does not yet exist. The source registry currently records 25 files with raw SHA-256, exact byte-size and Git blob SHA-1 rechecks. The SGD train dialogue payloads are separately pinned by Git blob and byte size across 127 shards; the train-only runner computes their raw SHA-256 during each execution. The MASSIVE official release archive remains unhashed. The canonical multi-source row export and full duplicate/group audit remain outstanding.
 
 ## SGD train-payload audit
 
