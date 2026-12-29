@@ -688,8 +688,8 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         "benchmark_protocol": "Grok frozen confirmatory OOS protocol D, comment 6409868145",
         "protocol_frozen_at": "2026-10-26T06:37:52Z",
         "source_revision": CLINC_SOURCE_REVISION,
-        "official_test_accessed": False,
-        "official_validation_accessed": False,
+        "official_test_rows_extracted_or_used": False,
+        "official_validation_rows_extracted_or_used": False,
     }
     fit_csv: Path | None = None
     confirmatory_csv: Path | None = None
@@ -778,6 +778,15 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             if internal_report_path and Path(internal_report_path).is_file()
             else {}
         )
+        internal_data_report_path = run_dir / "data_report.json"
+        internal_data_report = (
+            json.loads(internal_data_report_path.read_text(encoding="utf-8"))
+            if internal_data_report_path.is_file()
+            else {}
+        )
+        internal_oos_support_by_split = internal_data_report.get(
+            "label_rows_by_split", {}
+        ).get("oos", {})
         decision_inputs = dict(training_result)
         decision_inputs["acceptance_gate_sufficient"] = internal_report.get(
             "acceptance_gate_sufficient"
@@ -805,8 +814,9 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                 "strategies": ["tfidf", "e5"],
                 "model_selection_data": "fit pool internal validation + acceptance_gate only",
                 "confirmatory_usage": "evaluated once after selected strategy fixed; never fed back into selection",
-                "official_test_used": False,
-                "official_validation_used": False,
+                "official_test_rows_used_for_selection_or_evaluation": False,
+                "official_validation_rows_used_for_selection_or_evaluation": False,
+                "in_scope_sample_policy": "stratified approximately equal support per in-scope label; not production intent prevalence",
             },
             "dataset_provenance": provenance,
             "internal_amorph_run": {
@@ -818,6 +828,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                 "gate_passed_for_configured_metric": training_result.get("gate_passed_for_configured_metric"),
                 "overall_acceptance_passed": training_result.get("overall_acceptance_passed"),
                 "acceptance_gate_sufficient": internal_report.get("acceptance_gate_sufficient"),
+                "oos_support_by_internal_split": internal_oos_support_by_split,
                 "proofgate": internal_report.get("proofgate"),
                 "task_requirements": internal_report.get("task_requirements"),
                 "candidate_errors": training_result.get("candidate_errors"),
@@ -834,6 +845,8 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             "limitations": [
                 "The D holdout was built only from official train and was never used for selection or threshold tuning.",
                 "The 320 in-scope rows are stratified over 150 intents, so per-intent supports are only about 2-3; those per-label intervals are explicitly underpowered and must not be used as individual-intent claims.",
+                "The in-scope sample is approximately class-balanced by design; its false-positive rate is not weighted to a measured production intent mix.",
+                "Only 20 OOS examples remain in the fit pool after the frozen holdout; the internal four-way split can allocate at most 13 to model training because validation, gate and internal test also need OOS support. Exact support by split is reported."
                 "The reporting support floor of 30 is a descriptive screen, not a power guarantee or acceptance threshold.",
                 "OOS is treated as a known 151st label; this is not open-world OOD detection.",
                 "No native customer/session/source group identifiers are provided by CLINC; exact normalized text groups are used for internal split safety.",
