@@ -246,7 +246,7 @@ def test_cli_exit_code_4_when_acceptance_gate_is_underpowered(tmp_path, capsys):
 
 @pytest.mark.parametrize("baseline_passes_floor", [False, True])
 def test_aggregate_gate_accept_cannot_override_failed_mandatory_floor(
-    tmp_path, monkeypatch, baseline_passes_floor
+    tmp_path, monkeypatch, capsys, baseline_passes_floor
 ):
     data_path = create_demo_csv(tmp_path / "gate-conflict.csv", examples_per_class=50)
     with data_path.open("r", encoding="utf-8-sig", newline="") as handle:
@@ -325,17 +325,21 @@ def test_aggregate_gate_accept_cannot_override_failed_mandatory_floor(
     monkeypatch.setattr(E5Candidate, "fit", classmethod(fake_e5_fit))
     monkeypatch.setattr(E5Candidate, "_encode", staticmethod(fake_encode))
 
-    result = run_training(
-        csv_path=data_path,
-        output_dir=tmp_path / "runs",
-        strategies=["tfidf", "e5"],
-        config=CostConfig(
-            max_runtime_seconds=300, max_candidates=2, expected_queries=10,
-            bootstrap_samples=100, min_gate_examples_per_class=5,
-            min_recall_by_label={target_label: 0.9},
-        ),
-    )
-    report = json.loads(Path(result["report_path"]).read_text(encoding="utf-8"))
+    output_dir = tmp_path / "runs"
+    exit_code = cli_main([
+        "train", str(data_path),
+        "--out", str(output_dir),
+        "--strategies", "tfidf,e5",
+        "--max-runtime-seconds", "300",
+        "--max-candidates", "2",
+        "--bootstrap-samples", "100",
+        "--min-gate-examples-per-class", "5",
+        "--min-recall-by-label", f"{target_label}=0.9",
+    ])
+    captured = capsys.readouterr()
+    assert captured.out, captured.err
+    payload = json.loads(captured.out)
+    report = json.loads(Path(payload["report_path"]).read_text(encoding="utf-8"))
 
     assert report["selected_before_acceptance_gate"] == "e5"
     assert report["proofgate"]["selected_candidate_verdict"] == "ACCEPT"
@@ -348,10 +352,15 @@ def test_aggregate_gate_accept_cannot_override_failed_mandatory_floor(
     assert report["task_requirements"]["final_model_validation"]["passed"] is baseline_passes_floor
     assert report["task_requirements"]["final_model_acceptance_gate"]["passed"] is baseline_passes_floor
     assert report["business_requirements_passed"] is baseline_passes_floor
+    assert payload["selected_strategy"] == "tfidf"
+    assert payload["business_requirements_passed"] is baseline_passes_floor
+    assert payload["overall_acceptance_passed"] is False
     if baseline_passes_floor:
         assert report["status"] == "baseline_kept_candidate_task_requirements_failed"
+        assert exit_code == 0  # Successful compliant fallback, not challenger acceptance.
     else:
         assert report["status"] == "task_requirements_not_met"
+        assert exit_code == 5
 
 
 def test_invalid_zero_runtime_is_rejected_before_any_candidate_or_model_loading(tmp_path, monkeypatch, capsys):
