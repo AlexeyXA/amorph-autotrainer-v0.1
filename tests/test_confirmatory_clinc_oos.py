@@ -11,6 +11,7 @@ from scripts.confirmatory_clinc_oos import (
     binary_oos_metrics,
     confidence_coverage_curve,
     evaluate_confirmatory_verdict,
+    extract_oos_support_by_split,
     make_frozen_split,
     projected_precision_at_prevalence,
 )
@@ -161,3 +162,27 @@ def test_confirmatory_verdict_passes_predeclared_baseline_fallback():
     )
     assert result["verdict"] == "PASS"
     assert result["selected_strategy"] == "tfidf"
+
+
+
+def test_extract_oos_support_by_split_reads_split_indexed_data_report():
+    report = {
+        "label_rows_by_split": {
+            "train": {"oos": 7, "billing": 100},
+            "validation": {"oos": 3, "billing": 30},
+            "acceptance_gate": {"oos": 7, "billing": 40},
+            "test": {"oos": 3, "billing": 25},
+        }
+    }
+    assert extract_oos_support_by_split(report) == {
+        "train": 7,
+        "validation": 3,
+        "acceptance_gate": 7,
+        "test": 3,
+    }
+
+
+def test_extract_oos_support_by_split_fails_soft_for_missing_or_malformed_report():
+    assert extract_oos_support_by_split({}) == {}
+    assert extract_oos_support_by_split({"label_rows_by_split": None}) == {}
+    assert extract_oos_support_by_split({"label_rows_by_split": ["bad"]}) == {}
