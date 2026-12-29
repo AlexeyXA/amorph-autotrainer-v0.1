@@ -228,20 +228,47 @@ def _service_domain(service: str) -> str:
 
 def _sgd_turn_pairs(turn: dict[str, Any]) -> list[tuple[str, str]]:
     pairs: set[tuple[str, str]] = set()
-    for frame in turn.get("frames", []):
+    frames = turn.get("frames", [])
+    if not isinstance(frames, list):
+        raise CanonicalExportError("SGD USER turn frames must be a list.")
+    for frame_index, frame in enumerate(frames):
         if not isinstance(frame, dict):
-            continue
+            raise CanonicalExportError(f"SGD frame {frame_index} must be an object.")
         service = frame.get("service")
+        if service is not None and not isinstance(service, str):
+            raise CanonicalExportError(f"SGD frame {frame_index} has an invalid service.")
         if not isinstance(service, str) or not service:
             continue
-        for action in frame.get("actions", []):
-            if not isinstance(action, dict) or action.get("act") != "INFORM_INTENT":
+        actions = frame.get("actions", [])
+        if not isinstance(actions, list):
+            raise CanonicalExportError(f"SGD frame {frame_index} actions must be a list.")
+        for action_index, action in enumerate(actions):
+            if not isinstance(action, dict):
+                raise CanonicalExportError(
+                    f"SGD frame {frame_index} action {action_index} must be an object."
+                )
+            act = action.get("act")
+            if not isinstance(act, str):
+                raise CanonicalExportError(
+                    f"SGD frame {frame_index} action {action_index} lacks a string act."
+                )
+            if act != "INFORM_INTENT":
                 continue
-            values = action.get("canonical_values") or action.get("values") or []
+            values = action.get("canonical_values")
+            if values is None:
+                values = action.get("values", [])
             if isinstance(values, str):
                 values = [values]
+            if not isinstance(values, list):
+                raise CanonicalExportError(
+                    f"SGD INFORM_INTENT action in frame {frame_index} has invalid values."
+                )
             for value in values:
-                if isinstance(value, str) and value and value != "NONE":
+                if not isinstance(value, str):
+                    raise CanonicalExportError(
+                        f"SGD INFORM_INTENT action in frame {frame_index} contains a non-string intent."
+                    )
+                if value and value != "NONE":
                     pairs.add((service, value))
     return sorted(pairs)
 
