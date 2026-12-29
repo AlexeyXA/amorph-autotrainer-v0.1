@@ -1,0 +1,64 @@
+# Multi-source OOS source registry v0.1
+
+Date: 2026-12-29  
+Branch: research/oos-source-registry-20261229  
+Status: source audit only; ingestion and training are not authorized.
+
+## Goal
+
+The CLINC150 confirmatory experiment in PR #33 remains a frozen D=FAIL. This registry prepares a separate multi-source evaluation. It does not change the existing protocol, tune thresholds on the exposed holdout, or authorize model training.
+
+## Source inventory
+
+| Source | Pinned revision | Observed inventory | License evidence | Disposition |
+|---|---|---:|---|---|
+| CLINC150 data_full | clinc/oos-eval@828f8093932c8fe6ca7936c3d2e52903b1c523de | 15,000 in-scope train rows, 100 OOS train rows, 150 intents | Pinned repository LICENSE says CC BY 3.0; UCI catalog says CC BY 4.0 | Frozen reference only |
+| CLINC150 data_oos_plus | same revision | 15,000 in-scope train rows, 250 OOS train rows | Same artifact-level license discrepancy | Development-only same-source expansion; not independent |
+| SGD | google-research-datasets/dstc8-schema-guided-dialogue@e852981ae34990f4358979625854259302feaa78 | 16,142 train dialogues; 2,482 dev; 4,201 test; 20 domains; 64 services | CC BY-SA 4.0 | Candidate; preserve dialogue grouping |
+| HWU family — AnnotatedData | xliuhw/NLU-Evaluation-Data@f6071b496b17d71e6eb43f543af0707f4ff30557 | 25,716 rows; 54 observed intent labels; 18 scenarios | CC BY 4.0 | Blocked: does not match published 64-intent / 21-domain summary |
+| HWU family — raw normalised file | same revision | 25,590 rows; 46 observed labels; 23 scenarios | CC BY 4.0 | Separate artifact/version; do not merge with AnnotatedData |
+| Banking77 | PolyAI-LDN/task-specific-datasets@57ec275d8078af65b7731c2a98be812d844a6d6b | 10,003 train rows; 3,080 test rows; 77 labels | CC BY 4.0 | Same-domain fine-grained crosswalk; not generic OOS |
+| SLURP text | pzwietojanski/slurp@8eb16545762be97ace75334109d73824217311f1 | 11,514 train rows; 91 serialized intents; 18 scenarios | Text CC BY 4.0; audio CC BY-NC 4.0 | Candidate English source; use text only |
+| MASSIVE | alexa/massive@f966f21846043aabef9b0f974fa7970027f43738 | >1M utterances; 51/52 languages; 18 domains; 60 intents | Dataset NOTICE says CC BY 4.0 | Multilingual track only; English is SLURP-derived |
+| HINT3 v1 | hellohaptik/HINT3@99965c892ea9a6801a87083d3861b0b04c91a4e7 | 1,399 train rows; 108 bot-scoped labels across 3 bots | ODbL 1.0 / DBCL 1.0 | Candidate after license and bot-level mapping review |
+| Taskmaster-2 | google-research-datasets/Taskmaster@d92cb6af3005f1dc09c39e75e7daf4a04905e00b | 17,289 dialogs; 7 domains | CC BY 4.0 | Dialogue-level candidate; preserve conversation IDs |
+| Bavard NLU Meta-Dataset | bavard-ai/nlu-meta-dataset@aaf7081616bfe0e5fd1360c0122ad46802fdd99e | 84,212 utterances; 78 domains; 1,629 intents | Per-source mixed licensing in derivative pack | Lineage index only; not independent evidence |
+
+## Important lineage and version cautions
+
+1. CLINC data_oos_plus is not a disjoint sample from data_full. It has the same 15,000 in-scope train rows and 250 versus 100 OOS train rows. Do not concatenate the two releases as if they were independent.
+2. MASSIVE localizes SLURP. Its English en-US records retain SLURP identifiers and partition lineage. Do not double-count English examples from SLURP and MASSIVE.
+3. Bavard aggregates upstream content including CLINC150, SGD, HINT3, HWU64, MultiWOZ and Taskmaster2. It is not a new independent corpus.
+4. The two HWU files in the pinned repository have different observed counts. The AnnotatedData CSV has 54 labels / 18 scenarios; the raw normalised CSV has 46 / 23. Both disagree with the published 64 / 21 headline. Keep them separate until reconciled.
+5. Banking77 is a detailed banking intent taxonomy, not an OOS dataset as a whole. Some labels are close to CLINC financial/card/transfer intents; others are finer-grained or ambiguous.
+6. Taskmaster-2 is dialogue-level Wizard-of-Oz data, not a row-per-intent dataset. Preserve conversation_id and instruction_id. Do not split turns randomly.
+7. SGD is multi-turn. Preserve dialogue and service groups. Schemas from train/dev/test were inspected only for intent inventory; official test utterances must stay untouched.
+
+## Initial CLINC overlap rules
+
+The companion CSV records a provisional source-intent crosswalk. Statuses mean:
+
+- IN_SCOPE_MATCH: a plausible CLINC supported intent analogue exists. This does not claim exact annotation equivalence.
+- CLEAR_OOS: the source goal is not represented in CLINC's 150 supported intents. This is still a hypothesis pending independent review.
+- AMBIGUOUS_QUARANTINE: broad, fine-grained, context-dependent or uncertain labels that must not be used as verified OOS.
+
+Candidate CLINC labels are anchors for human inspection, not automatic relabeling instructions. All rows are GPT-initial only; Grok review is pending. No row is approved for training until two independent reviews and adjudication.
+
+## Source-level split and leakage policy
+
+- Keep the existing CLINC seed-42 split and artifact immutable. Never tune on its exposed confirmatory holdout.
+- Do not use any official CLINC validation/test rows. data_oos_plus can be considered for development only after license/version selection.
+- Group at minimum by source, domain, bot, session, conversation and source ID. A normalized-text hash alone does not control multi-turn or cross-corpus lineage.
+- Run exact and near-duplicate checks before splitting, while tracking repackaging lineage (especially Bavard and MASSIVE/SLURP).
+- Reserve entire source/domain/session groups for a new untouched confirmatory set.
+- For dialogue data, extract user turns under a documented context policy while keeping the parent dialogue as the split group.
+- Keep an independently defined in-scope sample. A class-balanced stress sample is not a production-weighted FPR estimate.
+- Pre-register OOS precision/recall, false-OOS burden, coverage/abstention, interval-width and sample-size criteria before opening the new confirmatory group.
+
+## Ingestion gate
+
+Every derived row must preserve source_id, repository, commit, file path, Git blob SHA, raw-file SHA-256, license identifier, original split, domain, intent, conversation/group identifier and transformation identifier.
+
+Git blob SHA-1 pins repository object identity but is not a substitute for raw-file SHA-256. Files without a computed raw SHA-256 remain not ingestion-ready.
+
+**Current decision: no data ingestion and no model training.** Next steps are independent Grok review, source/license reconciliation, SHA-256 completion, duplicate/lineage audit and a frozen group-level split.
