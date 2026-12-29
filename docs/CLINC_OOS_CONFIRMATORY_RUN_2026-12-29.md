@@ -145,3 +145,18 @@ A second full workflow completed on the following code commit, which corrected t
 The repeat returned the same scientific result: D=FAIL, final strategy TF-IDF, `business_requirements_passed=false`, both TF-IDF and E5 with OOS recall 0/80, no predicted OOS examples, undefined OOS precision, and in-scope FPR 0/320. The corrected report now directly records internal OOS support by split: train=7, validation=3, acceptance_gate=7, internal_test=3. E5 evaluation error list is empty; it was successfully evaluated.
 
 This is a technical repeat on the same pinned source, frozen split seed and same confirmatory holdout, **not an independent second holdout** and not additional statistical sample size. It verifies repeatability/provenance of the runner and confirms the result is not caused by the earlier report-field extraction defect. Do not count it as a new independent scientific replication.
+
+
+### Final repeat with explicit split-support extraction
+
+A third workflow execution (the second full run after the initial result) used code SHA `15e3907013a469553e86e5d80892a80b65e7c904` and verifies the corrected helper plus its tests:
+
+- Workflow: [#52489237336](https://github.com/AlexeyXA/amorph-autotrainer-v0.1/actions/runs/52489237336)
+- Artifact: [#18131601977](https://github.com/AlexeyXA/amorph-autotrainer-v0.1/actions/runs/52489237336/artifacts/18131601977)
+- Artifact ZIP SHA-256: `755d8d0d0cb1e592f704c82a1822285424d93f811f200728d580b245f4de958e`
+- Unit tests, compile and benchmark runner: successful.
+- `oos_support_by_internal_split`: `{"train":7,"validation":3,"acceptance_gate":7,"test":3}`.
+- `confirmatory_evaluation_errors`: empty (E5 prediction/evaluation succeeded).
+- D: **FAIL**, selected strategy TF-IDF, internal business requirements false; both TF-IDF and E5 continue to have 0/80 OOS recall and undefined OOS precision.
+
+This is another repeat of the same pinned source, seed and holdout, not a new independent sample. It verifies the final reporting path, not additional generalization evidence.
