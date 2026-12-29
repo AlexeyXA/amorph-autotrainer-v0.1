@@ -677,6 +677,21 @@ def evaluate_confirmatory_verdict(
     }
 
 
+
+
+
+def extract_oos_support_by_split(data_report: dict[str, Any]) -> dict[str, int]:
+    """Read the actual split -> label -> row-count structure emitted by data.py."""
+    split_label_rows = data_report.get("label_rows_by_split", {})
+    if not isinstance(split_label_rows, dict):
+        return {}
+    return {
+        str(split_name): int(label_counts.get("oos", 0))
+        for split_name, label_counts in split_label_rows.items()
+        if isinstance(label_counts, dict)
+    }
+
+
 def run(args: argparse.Namespace) -> dict[str, Any]:
     started = time.perf_counter()
     out = Path(args.output_dir).resolve()
@@ -784,9 +799,9 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             if internal_data_report_path.is_file()
             else {}
         )
-        internal_oos_support_by_split = internal_data_report.get(
-            "label_rows_by_split", {}
-        ).get("oos", {})
+        internal_oos_support_by_split = extract_oos_support_by_split(
+            internal_data_report
+        )
         decision_inputs = dict(training_result)
         decision_inputs["acceptance_gate_sufficient"] = internal_report.get(
             "acceptance_gate_sufficient"
