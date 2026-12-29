@@ -62,10 +62,28 @@
         {
           "path": "train/schema.json",
           "git_blob_sha": "4d5f81f28d15fbbd3d792dd14afc8e46cefb6e4b",
+          "size_bytes": 75764,
+          "raw_sha256": "not_computed"
+        },
+        {
+          "path": "dev/schema.json",
+          "git_blob_sha": "17c2be3f31433521f2c3d14ac0db7f0608a79b28",
+          "size_bytes": 45576,
+          "raw_sha256": "not_computed"
+        },
+        {
+          "path": "test/schema.json",
+          "git_blob_sha": "6cb0fc131da22b43bb4672ec89755f19e7d278ff",
+          "size_bytes": 54864,
           "raw_sha256": "not_computed"
         }
       ],
-      "split_policy": "Do not use schema union as permission to consume official test utterances."
+      "split_policy": "Do not use schema union as permission to consume official test utterances.",
+      "split_directory_trees": {
+        "train": "e51ac0bf13ec1b3f76533ae2816d47f4012dd911",
+        "dev": "b6cdf2665e8c2968a4dfe3438d3c5c3dea3a99f7",
+        "test": "404e6e003a2dd027bcbdc7c2fa0661323c6eca19"
+      }
     },
     {
       "id": "hwu_annotated",
@@ -211,6 +229,24 @@
         {
           "path": "dataset/v1/train/sofmattress_train.csv",
           "git_blob_sha": "ff0e09c9dfd409c0f930464b0c6e6ba0bdf04a10",
+          "raw_sha256": "not_computed"
+        },
+        {
+          "path": "dataset/v1/test/curekart_test.csv",
+          "git_blob_sha": "f73d4c20a380f42660cfcceba14d2fd08c3135ba",
+          "size_bytes": 49570,
+          "raw_sha256": "not_computed"
+        },
+        {
+          "path": "dataset/v1/test/powerplay11_test.csv",
+          "git_blob_sha": "180b3e8617832a185ea9703787ffcaa430c0658f",
+          "size_bytes": 55292,
+          "raw_sha256": "not_computed"
+        },
+        {
+          "path": "dataset/v1/test/sofmattress_test.csv",
+          "git_blob_sha": "e90dbb361bdf2cf7a2ee316b814ec2de808bd3fd",
+          "size_bytes": 19125,
           "raw_sha256": "not_computed"
         }
       ]
