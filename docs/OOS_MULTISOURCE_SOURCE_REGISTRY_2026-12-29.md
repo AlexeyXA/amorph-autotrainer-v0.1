@@ -59,6 +59,28 @@ These are **GPT second-pass recommendations only**, not an independent review. T
 6. Taskmaster-2 is dialogue-level Wizard-of-Oz data, not a row-per-intent dataset. Preserve conversation_id and instruction_id. Do not split turns randomly.
 7. SGD is multi-turn. Preserve dialogue and service groups. Schemas from train/dev/test were inspected only for intent inventory; official test utterances must stay untouched.
 
+## Cross-corpus exact-overlap and lineage audit
+
+The pinned HWU files were scanned against pinned SLURP train using NFKC + lowercase + whitespace collapse + trim, comparing HWU `answer_normalised` against SLURP `sentence`.
+
+| HWU file | Total CSV rows | Non-empty normalized rows | Unique normalized texts | Exact matching rows to SLURP train | Unique matched texts |
+|---|---:|---:|---:|---:|---:|
+| AnnotatedData | 25,716 | 20,818 | 20,686 | 9,926 | 9,917 |
+| raw-normalised | 25,590 | 25,580 | 21,624 | 12,184 | 9,930 |
+
+SLURP train has 11,514 rows and 11,502 unique normalized texts. The exact matches therefore cover 86.2% and 86.3% of unique SLURP train text, respectively. The two HWU files also remain separate versions: 20,475 unique normalized texts are shared; 211 occur only in AnnotatedData and 1,149 only in raw-normalised. Do not merge these HWU variants.
+
+This high overlap is supported by primary-source lineage evidence. The SLURP EMNLP 2020 paper says the prompted textual data was manually annotated and released as the text-only NLU benchmark Liu et al. (2019): https://aclanthology.org/2020.emnlp-main.588.pdf. Amazon Science's comparison table lists NLU Evaluation Data (Liu et al., 2019) as 25,716 utterances, 18 domains and 54 intents: https://www.amazon.science/blog/amazon-releases-51-language-dataset-for-language-understanding. Those aggregate counts match the pinned HWU AnnotatedData artifact (25,716 rows, 18 observed scenarios, 54 observed intents).
+
+**Disposition:** HWU NLU Evaluation Data and SLURP text must be treated as a shared data lineage, not independent samples. Do not add their volumes when claiming independent OOS support. Preserve the upstream source ID, row, intent and original split, and quarantine or assign exact text collisions only once. This does not imply every row is duplicated or that all annotations are interchangeable.
+
+Banking77 was scanned at its pinned train/test files against CLINC train/OOS train and SLURP train using the same exact normalization:
+- Train: 10,003 rows, 9,999 unique texts, four within-file duplicate groups; one exact text matches CLINC in-scope, none CLINC OOS or SLURP.
+- Test: 3,080 rows, 3,079 unique texts, one within-file duplicate group; two exact texts match CLINC in-scope, none CLINC OOS or SLURP.
+- All three CLINC lexical collisions fall under Banking77 `card_not_working`.
+
+**Disposition:** Banking77 is not wholesale OOS. Retain it only for reviewed fine-grained intent crosswalks. The official test partition was inspected for exact-overlap analysis and is not an untouched holdout. Semantic/fuzzy similarity and intent overlap still require review.
+
 ## Initial CLINC overlap rules
 
 The companion CSV records a provisional source-intent crosswalk. Statuses mean:
@@ -108,6 +130,6 @@ The follow-up read-only exact-text and group-identity audit is recorded in:
 - `data/manifests/oos_duplicate_audit.v0.1.json` — machine-readable findings.
 - The 384-row intent inventory has source-specific audit notes, but all labels remain provisional.
 
-Key results: 102 SLURP train rows exactly match CLINC in-scope train; HINT3 has 19 exact normalized texts shared between its original train/test and 29 cross-bot duplicate text groups; Taskmaster-2 has 15 non-identical repeated `conversation_id` records in seven raw JSON arrays. The CLINC `data_oos_plus` OOS list shares 99 of the 100 `data_full` OOS texts and adds 151 new unique texts while omitting one base OOS text.
+Key results: 102 SLURP train rows exactly match CLINC in-scope train; HWU and SLURP are a shared text lineage with 9,917/9,930 unique exact HWU-to-SLURP overlaps; Banking77 has one train and two test exact matches to CLINC in-scope and none to CLINC OOS/SLURP; HINT3 has 19 train rows with exact normalized-text overlaps against CLINC/SLURP and 19 exact normalized texts shared between its original train/test, plus 29 cross-bot duplicate text groups; Taskmaster-2 has 15 non-identical repeated `conversation_id` records in seven raw JSON arrays. The CLINC `data_oos_plus` OOS list shares 99 of the 100 `data_full` OOS texts and adds 151 new unique texts while omitting one base OOS text.
 
-See the companion audit for the full limitations. Fuzzy/semantic duplicate search is not complete, SGD utterances were not scanned, and the audit does not authorize data ingestion or model training.
+See the companion audit for full limitations. Fuzzy/semantic duplicate search is not complete; SGD utterances, MASSIVE and Bavard row-level lineage remain unaudited; and the audit does not authorize data ingestion or model training.
