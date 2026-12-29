@@ -133,3 +133,10 @@ The follow-up read-only exact-text and group-identity audit is recorded in:
 Key results: 102 SLURP train rows exactly match CLINC in-scope train; HWU and SLURP are a shared text lineage with 9,917/9,930 unique exact HWU-to-SLURP overlaps; Banking77 has one train and two test exact matches to CLINC in-scope and none to CLINC OOS/SLURP; HINT3 has 19 train rows with exact normalized-text overlaps against CLINC/SLURP and 19 exact normalized texts shared between its original train/test, plus 29 cross-bot duplicate text groups; Taskmaster-2 has 15 non-identical repeated `conversation_id` records in seven raw JSON arrays. The CLINC `data_oos_plus` OOS list shares 99 of the 100 `data_full` OOS texts and adds 151 new unique texts while omitting one base OOS text.
 
 See the companion audit for full limitations. Fuzzy/semantic duplicate search is not complete; SGD utterances, MASSIVE and Bavard row-level lineage remain unaudited; and the audit does not authorize data ingestion or model training.
+
+## SGD train payload inventory pin (2026-12-29)
+
+The pinned source `google-research-datasets/dstc8-schema-guided-dialogue@e852981ae34990f4358979625854259302feaa78` has 127 `train/dialogues_*.json` shards with a combined byte size of 439,290,729. The manifest now records each exact path, Git blob SHA-1 and byte size, plus the train directory tree SHA `e51ac0bf13ec1b3f76533ae2816d47f4012dd911`.
+
+Raw SHA-256 values for the 127 dialogue shards have not yet been calculated. They are **not ingestion-ready**. The next audit is restricted to train payloads only; official dev/test utterance payloads must not be fetched or used. Keep each `dialogue_id` indivisible, count user utterances only for text-overlap analysis, and do not write utterance text to audit reports.
+
