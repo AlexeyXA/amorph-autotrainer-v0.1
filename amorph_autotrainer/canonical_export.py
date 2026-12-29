@@ -246,16 +246,22 @@ def _file_pins(source: dict[str, Any]) -> dict[str, dict[str, Any]]:
             raise CanonicalExportError(f"Source {source.get('id')} has an invalid file path.")
         if path in pins:
             raise CanonicalExportError(f"Duplicate source file pin: {source.get('id')}:{path}.")
-        for field, regex in (("git_blob_sha", _SHA1), ("raw_sha256", _SHA256)):
-            if not isinstance(pin.get(field), str) or not regex.fullmatch(pin[field]):
-                raise CanonicalExportError(
-                    f"Source {source.get('id')} file {path} lacks valid {field}."
-                )
+        if not isinstance(pin.get("git_blob_sha"), str) or not _SHA1.fullmatch(pin["git_blob_sha"]):
+            raise CanonicalExportError(
+                f"Source {source.get('id')} file {path} lacks valid git_blob_sha."
+            )
+        raw_sha256 = pin.get("raw_sha256") or pin.get("sha256")
+        if not isinstance(raw_sha256, str) or not _SHA256.fullmatch(raw_sha256):
+            raise CanonicalExportError(
+                f"Source {source.get('id')} file {path} lacks valid raw SHA-256."
+            )
         if type(pin.get("size_bytes")) is not int or pin["size_bytes"] <= 0:
             raise CanonicalExportError(
                 f"Source {source.get('id')} file {path} lacks valid size_bytes."
             )
-        pins[path] = pin
+        # The authoritative registry historically used both key spellings.
+        # Normalize to raw_sha256 internally without changing the saved manifest.
+        pins[path] = {**pin, "raw_sha256": raw_sha256}
     return pins
 
 
