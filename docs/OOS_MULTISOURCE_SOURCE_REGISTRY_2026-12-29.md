@@ -24,6 +24,12 @@ The CLINC150 confirmatory experiment in PR #33 remains a frozen D=FAIL. This reg
 | Taskmaster-2 | google-research-datasets/Taskmaster@d92cb6af3005f1dc09c39e75e7daf4a04905e00b | 17,289 dialogs; 7 domains | CC BY 4.0 | Dialogue-level candidate; preserve conversation IDs |
 | Bavard NLU Meta-Dataset | bavard-ai/nlu-meta-dataset@aaf7081616bfe0e5fd1360c0122ad46802fdd99e | 84,212 utterances; 78 domains; 1,629 intents | Per-source mixed licensing in derivative pack | Lineage index only; not independent evidence |
 
+## SGD train-payload raw SHA-256 completion (2026-12-29)
+
+The 127 pinned SGD train dialogue shards now have raw SHA-256 values recorded in the authoritative source registry, in addition to the pre-existing Git blob SHA-1 and exact byte-size pins. All 127 raw digests were taken from the successful train-only workflow run #52517761868 (artifact #18142552429), which fetched the exact immutable SGD revision and verified every downloaded file against its Git blob and byte size before parsing. A separate local validation of the extracted audit metadata confirms exactly 127 contiguous shard paths, 127 syntactically valid SHA-256 values, and 439,290,729 aggregate bytes.
+
+The runner's next execution will compare all 127 raw-file SHA-256 values against these registry pins; this closes the earlier status `git_blob_and_size_pinned_sha256_pending`. Official SGD dev/test dialogue payloads were not fetched or used. The existing pinned train/schema.json already had all three integrity values.
+
 ## Targeted GPT second-pass crosswalk review (2026-12-29)
 
 The CSV now includes four additional columns: \`gpt_secondary_review_status\`, \`gpt_secondary_recommendation\`, \`gpt_secondary_clinc_labels\`, and \`gpt_secondary_rationale\`. A targeted second pass recorded provisional recommendations for 16 rows. The original \`initial_mapping_status\` and \`candidate_clinc_labels\` fields remain unchanged.
