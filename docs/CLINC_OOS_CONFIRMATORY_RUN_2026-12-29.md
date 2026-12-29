@@ -130,3 +130,18 @@ This failure is evidence about the tested AMORPH training/selection path under t
 The next development step should not lower the frozen 0.50 floors or reuse this holdout for tuning. It should increase independent OOS training/validation material, design a representative operational in-scope sample and predeclare acceptable false-OOS burden/coverage. A fresh untouched holdout (or independent OOS dataset) is then required for the next confirmatory claim.
 
 **No project defaults were changed, nothing was merged, and Issue #28 remains open.**
+
+
+## Independent repeat on the corrected report path
+
+A second full workflow completed on the following code commit, which corrected the report extraction for split-indexed OOS support:
+
+- Workflow: [#52489220068](https://github.com/AlexeyXA/amorph-autotrainer-v0.1/actions/runs/52489220068)
+- Artifact: [#18131487054](https://github.com/AlexeyXA/amorph-autotrainer-v0.1/actions/runs/52489220068/artifacts/18131487054)
+- Artifact ZIP SHA-256: `364487a39d921d28ca6f55d455e4d96303074047f46c83b7208087502556bfc6`
+- Code SHA: `ef9bae120d3ddcbeb6e62f2308039f8d6b338d61`
+- Workflow execution: SUCCESS; tests and compile succeeded.
+
+The repeat returned the same scientific result: D=FAIL, final strategy TF-IDF, `business_requirements_passed=false`, both TF-IDF and E5 with OOS recall 0/80, no predicted OOS examples, undefined OOS precision, and in-scope FPR 0/320. The corrected report now directly records internal OOS support by split: train=7, validation=3, acceptance_gate=7, internal_test=3. E5 evaluation error list is empty; it was successfully evaluated.
+
+This is a technical repeat on the same pinned source, frozen split seed and same confirmatory holdout, **not an independent second holdout** and not additional statistical sample size. It verifies repeatability/provenance of the runner and confirms the result is not caused by the earlier report-field extraction defect. Do not count it as a new independent scientific replication.
