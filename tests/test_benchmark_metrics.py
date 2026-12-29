@@ -61,3 +61,37 @@ def test_per_class_metrics_reject_negative_or_non_integer_support():
             y_pred=[0],
             eligible_training_support_by_label={0: 1.5},
         )
+
+
+def test_uncertainty_aware_per_class_metrics_report_wilson_intervals_and_low_support():
+    from amorph_autotrainer.benchmark_metrics import per_class_classification_metrics_with_uncertainty
+
+    rows = per_class_classification_metrics_with_uncertainty(
+        y_true=np.asarray(["oos"] * 10 + ["billing"] * 10),
+        y_pred=np.asarray(["oos"] * 7 + ["billing"] * 3 + ["billing"] * 10),
+        eligible_training_support_by_label={"oos": 20, "billing": 100, "other": 50},
+        reporting_support_floor=30,
+    )
+    by_label = {row["label"]: row for row in rows}
+    assert by_label["oos"]["recall"] == pytest.approx(0.7)
+    assert by_label["oos"]["recall_uncertainty"]["confidence_interval"]["method"] == "wilson_score"
+    assert by_label["oos"]["recall_uncertainty"]["support_status"] == "below_reporting_support_floor"
+    assert by_label["oos"]["precision_uncertainty"]["trials"] == 7
+    assert by_label["other"]["true_support"] == 0
+    assert by_label["other"]["recall"] is None
+    assert by_label["other"]["recall_uncertainty"]["support_status"] == "no_denominator"
+
+
+def test_uncertainty_aware_per_class_metrics_validation():
+    from amorph_autotrainer.benchmark_metrics import per_class_classification_metrics_with_uncertainty
+
+    with pytest.raises(ValueError, match="equal lengths"):
+        per_class_classification_metrics_with_uncertainty(
+            y_true=["a"], y_pred=[], eligible_training_support_by_label={"a": 1}
+        )
+    with pytest.raises(ValueError, match="reporting_support_floor"):
+        per_class_classification_metrics_with_uncertainty(
+            y_true=["a"], y_pred=["a"],
+            eligible_training_support_by_label={"a": 1},
+            reporting_support_floor=0,
+        )
