@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import io
 import json
 import re
 import unicodedata
@@ -217,6 +218,179 @@ def _load_hint3_train(
     return output, hash_records
 
 
+_TASKMASTER2_PATHS = {
+    "TM-2-2020/data/flights.json",
+    "TM-2-2020/data/food-ordering.json",
+    "TM-2-2020/data/hotels.json",
+    "TM-2-2020/data/movies.json",
+    "TM-2-2020/data/music.json",
+    "TM-2-2020/data/restaurant-search.json",
+    "TM-2-2020/data/sports.json",
+}
+
+
+def _load_banking77_train(
+    path: Path, manifest: dict[str, Any]
+) -> tuple[set[str], dict[str, Any], dict[str, Any]]:
+    raw, hash_record = _read_pinned_source_bytes(
+        manifest, "banking77", "banking_data/train.csv", path
+    )
+    try:
+        reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig"), newline=""))
+    except UnicodeDecodeError as exc:
+        raise SGDAuditError(f"Invalid Banking77 train UTF-8: {exc}") from exc
+    if not reader.fieldnames or not {"text", "category"}.issubset(reader.fieldnames):
+        raise SGDAuditError("Banking77 train.csv must contain text and category columns.")
+
+    hashes: set[str] = set()
+    text_counts: Counter[str] = Counter()
+    category_counts: Counter[str] = Counter()
+    rows = 0
+    for line_number, row in enumerate(reader, 2):
+        text = row.get("text")
+        category = row.get("category")
+        if not isinstance(text, str) or not normalize_sgd_text(text):
+            raise SGDAuditError(f"Banking77 train row {line_number} has empty/invalid text.")
+        if not isinstance(category, str) or not category.strip():
+            raise SGDAuditError(f"Banking77 train row {line_number} has empty/invalid category.")
+        digest = _text_hash(text)
+        hashes.add(digest)
+        text_counts[digest] += 1
+        category_counts[category] += 1
+        rows += 1
+
+    duplicates = {digest: count for digest, count in text_counts.items() if count > 1}
+    metrics = {
+        "partition": "train",
+        "official_test_read": False,
+        "rows_total": rows,
+        "unique_normalized_texts": len(hashes),
+        "duplicate_text_groups": len(duplicates),
+        "duplicate_excess_rows": sum(count - 1 for count in duplicates.values()),
+        "categories_observed": len(category_counts),
+        "rows_by_category": dict(sorted(category_counts.items())),
+        "raw_utterances_stored_in_report": False,
+        "parent_group_policy": "single user utterance; stable row identity is the original train CSV row index",
+    }
+    return hashes, hash_record, metrics
+
+
+def _load_taskmaster2_user_turns(
+    directory: Path, manifest: dict[str, Any]
+) -> tuple[set[str], list[dict[str, Any]], dict[str, Any]]:
+    source = _source_record(manifest, "taskmaster2")
+    pins = [
+        item for item in source.get("files", [])
+        if isinstance(item, dict) and item.get("path") in _TASKMASTER2_PATHS
+    ]
+    paths = {item.get("path") for item in pins}
+    if paths != _TASKMASTER2_PATHS or len(pins) != len(_TASKMASTER2_PATHS):
+        raise SGDAuditError(
+            "Taskmaster-2 manifest must pin exactly the seven expected domain JSON files."
+        )
+
+    actual_files = {item.name for item in directory.glob("*.json")}
+    expected_files = {Path(path).name for path in _TASKMASTER2_PATHS}
+    if actual_files != expected_files:
+        raise SGDAuditError(
+            f"Taskmaster-2 file set mismatch: expected {sorted(expected_files)}, got {sorted(actual_files)}."
+        )
+
+    hashes: set[str] = set()
+    text_counts: Counter[str] = Counter()
+    text_conversations: dict[str, set[str]] = defaultdict(set)
+    conversation_counts: Counter[str] = Counter()
+    file_records: list[dict[str, Any]] = []
+    conversations_total = 0
+    user_turns_total = 0
+
+    for pin in sorted(pins, key=lambda item: item["path"]):
+        relative = pin["path"]
+        actual_path = directory / Path(relative).name
+        raw, hash_record = _read_pinned_source_bytes(
+            manifest, "taskmaster2", relative, actual_path
+        )
+        file_records.append(hash_record)
+        try:
+            conversations = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise SGDAuditError(f"Cannot parse Taskmaster-2 JSON {relative}: {exc}") from exc
+        if not isinstance(conversations, list):
+            raise SGDAuditError(f"Taskmaster-2 file {relative} root must be a JSON array.")
+
+        for conversation_index, conversation in enumerate(conversations):
+            if not isinstance(conversation, dict):
+                raise SGDAuditError(
+                    f"Taskmaster-2 conversation {relative}#{conversation_index} must be an object."
+                )
+            conversation_id = conversation.get("conversation_id")
+            if not isinstance(conversation_id, str) or not conversation_id.strip():
+                raise SGDAuditError(
+                    f"Taskmaster-2 conversation {relative}#{conversation_index} has no conversation_id."
+                )
+            utterances = conversation.get("utterances")
+            if not isinstance(utterances, list):
+                raise SGDAuditError(
+                    f"Taskmaster-2 conversation {conversation_id} has no utterances list."
+                )
+            conversation_counts[conversation_id] += 1
+            conversations_total += 1
+            for turn_index, utterance in enumerate(utterances):
+                if not isinstance(utterance, dict):
+                    raise SGDAuditError(
+                        f"Taskmaster-2 conversation {conversation_id} utterance {turn_index} must be an object."
+                    )
+                speaker = utterance.get("speaker")
+                if not isinstance(speaker, str) or not speaker:
+                    raise SGDAuditError(
+                        f"Taskmaster-2 conversation {conversation_id} utterance {turn_index} has no speaker."
+                    )
+                if speaker.upper() != "USER":
+                    continue
+                text = utterance.get("text")
+                if not isinstance(text, str) or not normalize_sgd_text(text):
+                    raise SGDAuditError(
+                        f"Taskmaster-2 conversation {conversation_id} USER utterance {turn_index} has empty/invalid text."
+                    )
+                digest = _text_hash(text)
+                hashes.add(digest)
+                text_counts[digest] += 1
+                text_conversations[digest].add(conversation_id)
+                user_turns_total += 1
+
+    duplicate_text_groups = {
+        digest: count for digest, count in text_counts.items() if count > 1
+    }
+    cross_conversation_groups = sum(
+        len(conversation_ids) > 1 for conversation_ids in text_conversations.values()
+    )
+    duplicate_conversations = {
+        conversation_id: count
+        for conversation_id, count in conversation_counts.items()
+        if count > 1
+    }
+    metrics = {
+        "partition": "all seven pinned domain dialogue files; USER turns only",
+        "files_verified": len(file_records),
+        "conversation_records_total": conversations_total,
+        "unique_conversation_ids": len(conversation_counts),
+        "repeated_conversation_id_groups": len(duplicate_conversations),
+        "repeated_conversation_id_excess_records": sum(
+            count - 1 for count in duplicate_conversations.values()
+        ),
+        "user_turns_total": user_turns_total,
+        "unique_normalized_user_texts": len(hashes),
+        "duplicate_user_text_groups": len(duplicate_text_groups),
+        "duplicate_user_text_excess_rows": sum(
+            count - 1 for count in duplicate_text_groups.values()
+        ),
+        "cross_conversation_duplicate_text_groups": cross_conversation_groups,
+        "parent_group": "conversation_id; duplicate IDs across domain files remain one parent identity and require adjudication",
+        "raw_utterances_stored_in_report": False,
+    }
+    return hashes, file_records, metrics
+
+
 def _service_domain(service: str) -> str:
     match = _SERVICE_SUFFIX.fullmatch(service)
     return match.group("domain") if match else service
@@ -288,6 +462,8 @@ def audit_sgd_train(
     slurp_train_path: str | Path | None = None,
     hint3_train_dir: str | Path | None = None,
     fingerprint_manifest_path: str | Path | None = None,
+    banking_train_path: str | Path | None = None,
+    taskmaster_data_dir: str | Path | None = None,
 ) -> dict[str, Any]:
     """Read-only SGD train audit; no raw utterances are written to the report.
 
@@ -316,6 +492,22 @@ def audit_sgd_train(
     if hint3_train_dir is not None:
         source_sets["hint3_train"], hint3_hashes = _load_hint3_train(Path(hint3_train_dir), manifest)
         comparison_file_hashes.extend(hint3_hashes)
+
+    banking_metrics: dict[str, Any] | None = None
+    if banking_train_path is not None:
+        source_sets["banking77_train"], banking_hash, banking_metrics = _load_banking77_train(
+            Path(banking_train_path), manifest
+        )
+        comparison_file_hashes.append(banking_hash)
+
+    taskmaster_metrics: dict[str, Any] | None = None
+    if taskmaster_data_dir is not None:
+        (
+            source_sets["taskmaster2_user"],
+            taskmaster_hashes,
+            taskmaster_metrics,
+        ) = _load_taskmaster2_user_turns(Path(taskmaster_data_dir), manifest)
+        comparison_file_hashes.extend(taskmaster_hashes)
 
     fingerprint_recomputation: dict[str, Any] | None = None
     if fingerprint_manifest_path is not None:
@@ -602,6 +794,10 @@ def audit_sgd_train(
         "file_hashes": file_hashes,
         "comparison_file_hashes": comparison_file_hashes,
         "source_fingerprint_recomputation": fingerprint_recomputation,
+        "additional_source_inventory": {
+            "banking77_train": banking_metrics,
+            "taskmaster2_user_turns": taskmaster_metrics,
+        },
         "counts": {
             "dialogues_total": total_dialogues,
             "dialogue_ids_unique": unique_ids,
@@ -637,13 +833,34 @@ def audit_sgd_train(
         },
         "cross_source_exact_matches": rendered_overlaps if source_sets else {
             "status": "not_run",
-            "reason": "Pass pinned CLINC, SLURP and HINT3 train paths to enable cross-source comparison.",
+            "reason": "Pass pinned external source paths to enable cross-source comparison.",
+        },
+        "all_source_pairwise_exact_intersections": {
+            "source_unique_texts": {
+                name: len(values) for name, values in sorted({
+                    **source_sets,
+                    "sgd_user_turns": set(user_text_counts),
+                }.items())
+            },
+            "pairwise_shared_unique_texts": {
+                f"{left}_vs_{right}": len(left_set & right_set)
+                for index, (left, left_set) in enumerate(sorted({
+                    **source_sets,
+                    "sgd_user_turns": set(user_text_counts),
+                }.items()))
+                for right, right_set in sorted({
+                    **source_sets,
+                    "sgd_user_turns": set(user_text_counts),
+                }.items())[index + 1:]
+            },
+            "comparison_semantics": "unique normalized text hashes; no fuzzy or semantic similarity",
         },
         "normalization": {
             "method": "Unicode NFKC + lowercase + whitespace collapse + trim",
             "punctuation": "retained",
             "generic_phrase_heuristic": "normalized length <= 20 characters and <= 3 whitespace-delimited tokens",
             "similarity_methods": "exact normalized text only; no fuzzy, semantic, translation, embedding or paraphrase matching",
+            "pairwise_intersections": "exact SHA-256 sets recomputed from pinned raw bytes; exact lexical equality only",
             "cross_source_service_attribution": "frame.service on the individual USER turn only; no fallback to all services in the parent dialogue",
         },
         "split_policy": {
