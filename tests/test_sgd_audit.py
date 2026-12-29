@@ -1,0 +1,193 @@
+from __future__ import annotations
+
+import csv
+import hashlib
+import json
+from pathlib import Path
+
+import pytest
+
+from amorph_autotrainer.sgd_audit import SGDAuditError, audit_sgd_train
+
+
+def _git_blob_sha(data: bytes) -> str:
+    return hashlib.sha1(b"blob " + str(len(data)).encode("ascii") + b"\0" + data).hexdigest()
+
+
+def _write_pinned(root: Path, relative: str, data: bytes) -> dict[str, object]:
+    target = root / relative
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(data)
+    return {
+        "path": relative,
+        "git_blob_sha": _git_blob_sha(data),
+        "size_bytes": len(data),
+        "raw_sha256": hashlib.sha256(data).hexdigest(),
+    }
+
+
+def _frame(service: str, intent: str) -> dict[str, object]:
+    return {
+        "service": service,
+        "actions": [{
+            "act": "INFORM_INTENT",
+            "canonical_values": [intent],
+            "slot": "intent",
+            "values": [intent],
+        }],
+        "slots": [],
+    }
+
+
+def _dialogue(dialogue_id: str, services: list[str], turns: list[dict[str, object]]) -> dict[str, object]:
+    return {"dialogue_id": dialogue_id, "services": services, "turns": turns}
+
+
+@pytest.fixture
+def sgd_fixture(tmp_path: Path) -> dict[str, Path]:
+    root = tmp_path / "sgd"
+    manifest_path = tmp_path / "manifest.json"
+    files: list[dict[str, object]] = []
+
+    schema = [
+        {
+            "service_name": "Banks_1",
+            "intents": [{"name": "CheckBalance"}, {"name": "TransferMoney"}],
+        },
+        {
+            "service_name": "Hotels_1",
+            "intents": [{"name": "ReserveHotel"}],
+        },
+    ]
+    files.append(_write_pinned(root, "train/schema.json", json.dumps(schema).encode("utf-8")))
+
+    dialogues = [
+        _dialogue("d1", ["Banks_1"], [
+            {"speaker": "USER", "utterance": "Hello World", "frames": [_frame("Banks_1", "CheckBalance")]},
+            {"speaker": "USER", "utterance": "Thanks", "frames": []},
+        ]),
+        _dialogue("d2", ["Banks_1", "Hotels_1"], [
+            {"speaker": "USER", "utterance": " hello   WORLD ", "frames": [_frame("Banks_1", "TransferMoney")]},
+            {"speaker": "SYSTEM", "utterance": "Thanks", "frames": []},
+            {"speaker": "USER", "utterance": "Please reserve a specific hotel near downtown", "frames": [_frame("Hotels_1", "ReserveHotel")]},
+        ]),
+    ]
+    dialogue_bytes = json.dumps(dialogues, ensure_ascii=False).encode("utf-8")
+    files.append(_write_pinned(root, "train/dialogues_001.json", dialogue_bytes))
+
+    manifest = {
+        "source_records": [{
+            "id": "sgd",
+            "repo": "google-research-datasets/dstc8-schema-guided-dialogue",
+            "commit": "e852981ae34990f4358979625854259302feaa78",
+            "license": "CC BY-SA 4.0",
+            "train_dialogue_tree_sha": "test-tree-sha",
+            "files": files,
+            "statistics": {"train_dialogues": 2},
+        }]
+    }
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    clinc_path = tmp_path / "data_full.json"
+    clinc_path.write_text(json.dumps({
+        "train": [["Hello World", "greeting"]],
+        "oos_train": [["Please reserve a specific hotel near downtown", "hotel_oos"]],
+    }), encoding="utf-8")
+
+    slurp_path = tmp_path / "slurp_train.jsonl"
+    slurp_path.write_text(json.dumps({"sentence": "Thanks"}) + "\n", encoding="utf-8")
+
+    hint_dir = tmp_path / "hint3"
+    hint_dir.mkdir()
+    with (hint_dir / "curekart_train.csv").open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=["sentence", "label"])
+        writer.writeheader()
+        writer.writerow({"sentence": "Thanks", "label": "THANKS"})
+
+    return {
+        "manifest": manifest_path,
+        "root": root,
+        "clinc": clinc_path,
+        "slurp": slurp_path,
+        "hint_dir": hint_dir,
+        "dialogue_file": root / "train/dialogues_001.json",
+    }
+
+
+def test_sgd_audit_preserves_dialogue_groups_and_counts_multi_service(sgd_fixture):
+    report = audit_sgd_train(
+        sgd_fixture["manifest"],
+        sgd_fixture["root"],
+        clinc_full_path=sgd_fixture["clinc"],
+        slurp_train_path=sgd_fixture["slurp"],
+        hint3_train_dir=sgd_fixture["hint_dir"],
+    )
+
+    counts = report["counts"]
+    assert counts["dialogues_total"] == 2
+    assert counts["dialogue_ids_unique"] == 2
+    assert counts["user_turns_total"] == 4
+    assert counts["unique_normalized_user_texts"] == 3
+    assert counts["duplicate_text_groups"] == 1
+    assert counts["cross_dialogue_duplicate_text_groups"] == 1
+    assert counts["cross_dialogue_excess_dialogues"] == 1
+    assert counts["within_dialogue_repeat_rows"] == 0
+    assert counts["multi_service_dialogues"] == 1
+    assert counts["services_observed"] == 2
+    assert counts["domains_observed"] == 2
+    assert report["split_policy"]["official_dev_test_payloads_read"] is False
+    assert report["source"]["raw_utterances_stored_in_report"] is False
+
+
+def test_sgd_cross_source_overlap_counts_and_generic_phrase_split(sgd_fixture):
+    report = audit_sgd_train(
+        sgd_fixture["manifest"],
+        sgd_fixture["root"],
+        clinc_full_path=sgd_fixture["clinc"],
+        slurp_train_path=sgd_fixture["slurp"],
+        hint3_train_dir=sgd_fixture["hint_dir"],
+    )
+    overlap = report["cross_source_exact_matches"]
+
+    assert overlap["clinc_in_scope_train"]["matching_user_turn_rows"] == 2
+    assert overlap["clinc_in_scope_train"]["unique_matching_normalized_texts"] == 1
+    assert overlap["clinc_in_scope_train"]["affected_dialogue_ids"] == 2
+    assert overlap["clinc_oos_train"]["matching_user_turn_rows"] == 1
+    assert overlap["clinc_oos_train"]["non_generic_phrase_rows"] == 1
+    assert overlap["slurp_train"]["matching_user_turn_rows"] == 1
+    assert overlap["hint3_train"]["matching_user_turn_rows"] == 1
+
+
+def test_sgd_file_hashes_are_recorded_and_pins_enforced(sgd_fixture):
+    report = audit_sgd_train(sgd_fixture["manifest"], sgd_fixture["root"])
+    hashes = {item["path"]: item for item in report["file_hashes"]}
+
+    assert len(hashes) == 2
+    assert hashes["train/dialogues_001.json"]["raw_sha256"] == hashlib.sha256(
+        sgd_fixture["dialogue_file"].read_bytes()
+    ).hexdigest()
+    assert hashes["train/dialogues_001.json"]["git_blob_sha"] == _git_blob_sha(
+        sgd_fixture["dialogue_file"].read_bytes()
+    )
+
+
+def test_sgd_rejects_mutated_pinned_file(sgd_fixture):
+    path = sgd_fixture["dialogue_file"]
+    path.write_text("[]", encoding="utf-8")
+
+    with pytest.raises(SGDAuditError, match="Byte-size mismatch|Git blob SHA mismatch"):
+        audit_sgd_train(sgd_fixture["manifest"], sgd_fixture["root"])
+
+
+def test_sgd_rejects_missing_pinned_train_shard(sgd_fixture):
+    sgd_fixture["dialogue_file"].unlink()
+
+    with pytest.raises(SGDAuditError, match="Cannot read pinned SGD file"):
+        audit_sgd_train(sgd_fixture["manifest"], sgd_fixture["root"])
+
+
+def test_sgd_audit_can_run_without_external_comparison_files(sgd_fixture):
+    report = audit_sgd_train(sgd_fixture["manifest"], sgd_fixture["root"])
+
+    assert report["cross_source_exact_matches"]["status"] == "not_run"
+    assert report["counts"]["dialogues_total"] == 2
