@@ -6,10 +6,12 @@ from pathlib import Path
 
 import pytest
 
+import amorph_autotrainer.pinned_source_download as pinned_source_download
 from amorph_autotrainer.pinned_source_download import (
     PinnedSourceDownloadError,
     build_sgd_download_plan,
     download_pinned_file,
+    materialize_sgd_audit_inputs,
 )
 
 
@@ -282,3 +284,34 @@ def test_plan_fails_if_an_sgd_train_raw_sha256_pin_is_missing():
 
     with pytest.raises(PinnedSourceDownloadError, match="requires a raw SHA-256 pin"):
         build_sgd_download_plan(manifest)
+
+
+def test_materialize_returns_named_input_paths_and_all_verified_hash_records(tmp_path, monkeypatch):
+    manifest = manifest_fixture()
+    seen = []
+
+    def fake_download(item, destination, *, opener=None):
+        seen.append((item["source_id"], item["path"], item["required_raw_sha256"]))
+        return {
+            "source_id": item["source_id"],
+            "path": item["path"],
+            "size_bytes": item["size_bytes"],
+            "git_blob_sha": item["git_blob_sha"],
+            "raw_sha256": item["raw_sha256"],
+        }
+
+    monkeypatch.setattr(pinned_source_download, "download_pinned_file", fake_download)
+    result = materialize_sgd_audit_inputs(manifest, tmp_path)
+
+    assert result["sgd_root"] == tmp_path / "sgd"
+    assert result["clinc_path"] == tmp_path / "clinc150_data_full" / "data/data_full.json"
+    assert result["slurp_path"] == tmp_path / "slurp_text" / "dataset/slurp/train.jsonl"
+    assert result["hint3_dir"] == tmp_path / "hint3_v1" / "dataset/v1/train"
+    assert result["banking_train_path"] == tmp_path / "banking77" / "banking_data/train.csv"
+    assert result["taskmaster_data_dir"] == tmp_path / "taskmaster2" / "TM-2-2020" / "data"
+    assert len(result["hash_records"]) == 17
+    assert len(seen) == 17
+    assert {source_id for source_id, _, _ in seen} == {
+        "sgd", "clinc150_data_full", "slurp_text", "hint3_v1", "banking77", "taskmaster2"
+    }
+    assert all(required_raw for _, _, required_raw in seen)
