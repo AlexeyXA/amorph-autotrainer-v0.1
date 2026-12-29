@@ -37,7 +37,7 @@ def _text_hash(value: str) -> str:
     return _sha256(normalize_sgd_text(value).encode("utf-8"))
 
 
-def _load_manifest_sgd_files(manifest_path: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+def _load_manifest_sgd_files(manifest_path: Path) -> tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]]]:
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
@@ -77,35 +77,82 @@ def _load_manifest_sgd_files(manifest_path: Path) -> tuple[dict[str, Any], list[
         raise SGDAuditError("Manifest train/schema.json Git blob SHA is invalid.")
     if not isinstance(schema.get("size_bytes"), int):
         raise SGDAuditError("Manifest train/schema.json size_bytes is missing.")
-    return source, [schema, *dialogue_files]
+    return manifest, source, [schema, *dialogue_files]
 
 
-def _load_jsonl_texts(path: Path, field: str) -> set[str]:
+def _source_record(manifest: dict[str, Any], source_id: str) -> dict[str, Any]:
+    records = manifest.get("source_records", [])
+    source = next((item for item in records if item.get("id") == source_id), None)
+    if source is None:
+        raise SGDAuditError(f"Manifest is missing source record {source_id!r}.")
+    return source
+
+
+def _read_pinned_source_bytes(
+    manifest: dict[str, Any], source_id: str, relative_path: str, actual_path: Path
+) -> tuple[bytes, dict[str, Any]]:
+    source = _source_record(manifest, source_id)
+    file_pin = next(
+        (item for item in source.get("files", []) if item.get("path") == relative_path),
+        None,
+    )
+    if file_pin is None:
+        raise SGDAuditError(f"Manifest has no pin for {source_id}:{relative_path}.")
+    try:
+        raw = actual_path.read_bytes()
+    except OSError as exc:
+        raise SGDAuditError(f"Cannot read pinned comparison file {actual_path}: {exc}") from exc
+    if not isinstance(file_pin.get("size_bytes", file_pin.get("size")), int):
+        raise SGDAuditError(f"Manifest has no byte-size pin for {source_id}:{relative_path}.")
+    expected_size = file_pin.get("size_bytes", file_pin.get("size"))
+    if len(raw) != expected_size:
+        raise SGDAuditError(
+            f"Byte-size mismatch for {source_id}:{relative_path}: expected {expected_size}, got {len(raw)}."
+        )
+    expected_blob = file_pin.get("git_blob_sha") or file_pin.get("blob")
+    if not isinstance(expected_blob, str) or _git_blob_sha(raw) != expected_blob:
+        raise SGDAuditError(f"Git blob SHA mismatch for {source_id}:{relative_path}.")
+    expected_sha256 = file_pin.get("raw_sha256") or file_pin.get("sha256")
+    if not isinstance(expected_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_sha256):
+        raise SGDAuditError(f"Manifest has no completed raw SHA-256 for {source_id}:{relative_path}.")
+    actual_sha256 = _sha256(raw)
+    if actual_sha256 != expected_sha256:
+        raise SGDAuditError(f"Raw SHA-256 mismatch for {source_id}:{relative_path}.")
+    return raw, {
+        "source_id": source_id,
+        "path": relative_path,
+        "git_blob_sha": expected_blob,
+        "size_bytes": len(raw),
+        "raw_sha256": actual_sha256,
+    }
+
+
+def _load_jsonl_texts(raw: bytes, field: str, source_label: str) -> set[str]:
     texts: set[str] = set()
     try:
-        with path.open("r", encoding="utf-8") as handle:
-            for line_number, line in enumerate(handle, 1):
-                if not line.strip():
-                    continue
-                try:
-                    record = json.loads(line)
-                except json.JSONDecodeError as exc:
-                    raise SGDAuditError(
-                        f"Invalid JSONL in {path} line {line_number}: {exc.msg}"
-                    ) from exc
-                value = record.get(field)
-                if isinstance(value, str) and normalize_sgd_text(value):
-                    texts.add(_text_hash(value))
-    except OSError as exc:
-        raise SGDAuditError(f"Cannot read {path}: {exc}") from exc
+        content = raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise SGDAuditError(f"Invalid UTF-8 in {source_label}: {exc}") from exc
+    for line_number, line in enumerate(content.splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            record = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise SGDAuditError(
+                f"Invalid JSONL in {source_label} line {line_number}: {exc.msg}"
+            ) from exc
+        value = record.get(field)
+        if isinstance(value, str) and normalize_sgd_text(value):
+            texts.add(_text_hash(value))
     return texts
 
 
-def _load_clinc_sets(path: Path) -> dict[str, set[str]]:
+def _load_clinc_sets(raw: bytes) -> dict[str, set[str]]:
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        raise SGDAuditError(f"Cannot read CLINC file {path}: {exc}") from exc
+        payload = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise SGDAuditError(f"Cannot parse pinned CLINC data_full payload: {exc}") from exc
 
     def hashes(rows: Any, key: str) -> set[str]:
         if not isinstance(rows, list):
@@ -125,24 +172,44 @@ def _load_clinc_sets(path: Path) -> dict[str, set[str]]:
     }
 
 
-def _load_hint3_train(directory: Path) -> set[str]:
-    files = sorted(directory.glob("*_train.csv"))
-    if not files:
-        raise SGDAuditError(f"No *_train.csv files found in HINT3 directory {directory}.")
+def _load_hint3_train(
+    directory: Path, manifest: dict[str, Any]
+) -> tuple[set[str], list[dict[str, Any]]]:
+    source = _source_record(manifest, "hint3_v1")
+    pins = [
+        item for item in source.get("files", [])
+        if isinstance(item.get("path"), str)
+        and item["path"].startswith("dataset/v1/train/")
+        and item["path"].endswith("_train.csv")
+    ]
+    if not pins:
+        raise SGDAuditError("Manifest has no pinned HINT3 v1 train CSV files.")
+    expected_names = {Path(item["path"]).name for item in pins}
+    actual_names = {path.name for path in directory.glob("*_train.csv")}
+    if actual_names != expected_names:
+        raise SGDAuditError(
+            f"HINT3 train file set mismatch: expected {sorted(expected_names)}, got {sorted(actual_names)}."
+        )
     output: set[str] = set()
-    for path in files:
+    hash_records: list[dict[str, Any]] = []
+    for pin in pins:
+        path = directory / Path(pin["path"]).name
+        raw, hash_record = _read_pinned_source_bytes(
+            manifest, "hint3_v1", pin["path"], path
+        )
+        hash_records.append(hash_record)
         try:
-            with path.open("r", encoding="utf-8-sig", newline="") as handle:
-                reader = csv.DictReader(handle)
-                if not reader.fieldnames or "sentence" not in reader.fieldnames:
-                    raise SGDAuditError(f"HINT3 file has no sentence column: {path}")
-                for row in reader:
-                    value = row.get("sentence")
-                    if isinstance(value, str) and normalize_sgd_text(value):
-                        output.add(_text_hash(value))
-        except OSError as exc:
-            raise SGDAuditError(f"Cannot read HINT3 file {path}: {exc}") from exc
-    return output
+            content = raw.decode("utf-8-sig")
+            reader = csv.DictReader(content.splitlines())
+            if not reader.fieldnames or "sentence" not in reader.fieldnames:
+                raise SGDAuditError(f"HINT3 file has no sentence column: {path}")
+            for row in reader:
+                value = row.get("sentence")
+                if isinstance(value, str) and normalize_sgd_text(value):
+                    output.add(_text_hash(value))
+        except UnicodeDecodeError as exc:
+            raise SGDAuditError(f"Invalid UTF-8 in HINT3 file {path}: {exc}") from exc
+    return output, hash_records
 
 
 def _service_domain(service: str) -> str:
@@ -185,15 +252,25 @@ def audit_sgd_train(
     kept as the indivisible parent group. System turns are ignored for text
     overlap comparisons; user turns are normalized and hashed.
     """
-    source, pinned_files = _load_manifest_sgd_files(Path(manifest_path))
+    manifest, source, pinned_files = _load_manifest_sgd_files(Path(manifest_path))
     root = Path(source_root)
     source_sets: dict[str, set[str]] = {}
+    comparison_file_hashes: list[dict[str, Any]] = []
     if clinc_full_path is not None:
-        source_sets.update(_load_clinc_sets(Path(clinc_full_path)))
+        raw, hash_record = _read_pinned_source_bytes(
+            manifest, "clinc150_data_full", "data/data_full.json", Path(clinc_full_path)
+        )
+        comparison_file_hashes.append(hash_record)
+        source_sets.update(_load_clinc_sets(raw))
     if slurp_train_path is not None:
-        source_sets["slurp_train"] = _load_jsonl_texts(Path(slurp_train_path), "sentence")
+        raw, hash_record = _read_pinned_source_bytes(
+            manifest, "slurp_text", "dataset/slurp/train.jsonl", Path(slurp_train_path)
+        )
+        comparison_file_hashes.append(hash_record)
+        source_sets["slurp_train"] = _load_jsonl_texts(raw, "sentence", "pinned SLURP train")
     if hint3_train_dir is not None:
-        source_sets["hint3_train"] = _load_hint3_train(Path(hint3_train_dir))
+        source_sets["hint3_train"], hint3_hashes = _load_hint3_train(Path(hint3_train_dir), manifest)
+        comparison_file_hashes.extend(hint3_hashes)
 
     file_hashes: list[dict[str, Any]] = []
     schema: list[dict[str, Any]] | None = None
@@ -409,6 +486,7 @@ def audit_sgd_train(
             "raw_utterances_stored_in_report": False,
         },
         "file_hashes": file_hashes,
+        "comparison_file_hashes": comparison_file_hashes,
         "counts": {
             "dialogues_total": total_dialogues,
             "dialogue_ids_unique": unique_ids,
