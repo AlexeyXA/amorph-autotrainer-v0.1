@@ -432,6 +432,15 @@ def test_banking_and_taskmaster_exact_overlaps_keep_parent_metrics(sgd_fixture):
     assert pairwise["hint3_train_vs_taskmaster2_user"] == 1
     assert pairwise["sgd_user_turns_vs_taskmaster2_user"] == 1
 
+    by_domain = report["additional_source_inventory"]["taskmaster2_by_domain_file"]
+    food = by_domain["TM-2-2020/data/food-ordering.json"]
+    assert food["unique_texts_shared_with_sgd_train"] == 1
+    assert food["taskmaster_user_turn_rows_shared_with_sgd"] == 1
+    assert food["taskmaster_conversations_affected_by_sgd_overlap"] == 1
+    assert food["sgd_dialogues_affected_by_taskmaster_overlap"] == 1
+    assert food["taskmaster_user_turn_rows_shared_with_sgd_short_generic"] == 1
+    assert food["taskmaster_user_turn_rows_shared_with_sgd_non_generic"] == 0
+
 
 def test_taskmaster_audit_rejects_a_missing_pinned_domain_file(sgd_fixture, tmp_path):
     taskmaster_dir = sgd_fixture["taskmaster_data_dir"]
