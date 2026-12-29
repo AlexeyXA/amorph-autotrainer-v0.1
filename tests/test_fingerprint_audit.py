@@ -123,13 +123,61 @@ def test_rejects_bad_schema_service_domain_relationship(tmp_path):
         audit_fingerprint_manifest(path)
 
 
+def make_source_registry(manifest: dict) -> dict:
+    return {
+        "source_records": [
+            {
+                "id": "sgd",
+                "repo": "google-research-datasets/dstc8-schema-guided-dialogue",
+                "commit": manifest["sgd_commit"],
+                "train_dialogue_tree_sha": manifest["sgd_train_tree_sha"],
+                "files": manifest["sgd_train_files"],
+            }
+        ]
+    }
+
+
+def test_fingerprint_manifest_cross_checks_authoritative_source_registry(tmp_path):
+    manifest_path = tmp_path / "manifest.json"
+    registry_path = tmp_path / "source_registry.json"
+    manifest = make_manifest()
+    write_manifest(manifest_path, manifest)
+    write_manifest(registry_path, make_source_registry(manifest))
+
+    report = audit_fingerprint_manifest(manifest_path, registry_path)
+
+    assert report["source_registry_cross_check"] == {
+        "cross_checked": True,
+        "sgd_dialogue_shards_matched": 127,
+        "sgd_commit_matched": True,
+        "sgd_train_tree_sha_matched": True,
+    }
+
+
+def test_fingerprint_manifest_rejects_source_registry_pin_mismatch(tmp_path):
+    manifest_path = tmp_path / "manifest.json"
+    registry_path = tmp_path / "source_registry.json"
+    manifest = make_manifest()
+    registry = make_source_registry(manifest)
+    registry["source_records"][0]["files"][0]["git_blob_sha"] = "0" * 40
+    write_manifest(manifest_path, manifest)
+    write_manifest(registry_path, registry)
+
+    with pytest.raises(FingerprintAuditError, match="pin mismatch"):
+        audit_fingerprint_manifest(manifest_path, registry_path)
+
+
 def test_cli_writes_machine_readable_summary(tmp_path, capsys):
     manifest_path = tmp_path / "manifest.json"
+    registry_path = tmp_path / "source_registry.json"
     report_path = tmp_path / "report.json"
-    write_manifest(manifest_path, make_manifest())
+    manifest = make_manifest()
+    write_manifest(manifest_path, manifest)
+    write_manifest(registry_path, make_source_registry(manifest))
 
     exit_code = main([
         "--manifest", str(manifest_path),
+        "--source-registry", str(registry_path),
         "--report", str(report_path),
     ])
 
@@ -138,3 +186,4 @@ def test_cli_writes_machine_readable_summary(tmp_path, capsys):
     assert '"audit_status": "complete"' in captured.out
     saved = json.loads(report_path.read_text(encoding="utf-8"))
     assert saved["exact_set_intersections"]["clinc_in_scope_vs_slurp_train"] == 1
+    assert saved["source_registry_cross_check"]["sgd_dialogue_shards_matched"] == 127
