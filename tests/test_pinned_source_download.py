@@ -108,7 +108,7 @@ def test_download_plan_selects_train_only_and_all_comparison_train_files():
         and (item["path"].startswith("dev/") or item["path"].startswith("test/"))
         for item in plan
     )
-    assert all(item["required_raw_sha256"] for item in plan if item["source_id"] != "sgd")
+    assert all(item["required_raw_sha256"] for item in plan)
 
 
 def test_plan_fails_if_a_train_shard_is_missing():
@@ -225,3 +225,12 @@ def test_download_rejects_size_or_git_blob_mismatch(tmp_path: Path):
         )
 
     assert not target.exists()
+
+
+def test_plan_fails_if_an_sgd_train_raw_sha256_pin_is_missing():
+    manifest = manifest_fixture()
+    sgd = next(item for item in manifest["source_records"] if item["id"] == "sgd")
+    del next(item for item in sgd["files"] if item["path"] == "train/dialogues_001.json")["raw_sha256"]
+
+    with pytest.raises(PinnedSourceDownloadError, match="requires a raw SHA-256 pin"):
+        build_sgd_download_plan(manifest)
