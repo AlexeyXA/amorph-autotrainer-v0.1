@@ -78,9 +78,39 @@
     },
     "train_test_shared_exact_texts": 19,
     "cross_bot_duplicate_text_groups": 29,
-    "exact_train_rows_matching_clinc_or_slurp": 0,
+    "exact_train_rows_matching_clinc_or_slurp": 22,
     "exact_test_rows_matching_slurp_train": 4,
-    "exact_test_rows_matching_clinc_in_scope": 1
+    "exact_test_rows_matching_clinc_in_scope": 1,
+    "cross_source_train_exact_match_recheck": {
+      "method": "Independent second pass over the exact pinned HINT3 train CSVs, CLINC data_full train/oos_train, and SLURP train; Unicode NFKC, lowercase, whitespace collapse, trim; punctuation retained.",
+      "clinc_in_scope_exact_match_rows": 12,
+      "clinc_in_scope_unique_texts": 11,
+      "clinc_oos_train_exact_match_rows": 0,
+      "slurp_train_exact_match_rows": 11,
+      "slurp_train_unique_texts": 11,
+      "rows_matching_both_clinc_and_slurp": 1,
+      "distinct_hint3_train_rows_affected": 22,
+      "distinct_normalized_texts_across_match_sets": 18,
+      "by_bot": {
+        "curekart": {
+          "clinc_in_scope_rows": 0,
+          "slurp_train_rows": 1,
+          "distinct_rows_affected": 1
+        },
+        "powerplay11": {
+          "clinc_in_scope_rows": 9,
+          "slurp_train_rows": 8,
+          "distinct_rows_affected": 17
+        },
+        "sofmattress": {
+          "clinc_in_scope_rows": 3,
+          "slurp_train_rows": 2,
+          "distinct_rows_affected": 4
+        }
+      },
+      "caveat": "These are literal exact normalized-text overlaps only. Most are generic short greetings, acknowledgements or negation; exact lexical equality does not prove common lineage, semantic-equivalent intent, or train/test leakage. The previous zero count was incorrect under the audit's stated normalization."
+    },
+    "exact_train_rows_matching_clinc_or_slurp_scope": "Distinct HINT3 train rows matching either CLINC in-scope train or SLURP train; CLINC OOS overlap is zero."
   },
   "taskmaster2": {
     "raw_json_array_records": 17304,
@@ -121,12 +151,27 @@
     "Do not pool CLINC data_full and data_oos_plus as independent data.",
     "Quarantine 102 SLURP train rows that exactly match CLINC in-scope utterances before OOS use.",
     "HINT3 original train/test are not a clean independent split: 19 exact shared text strings.",
-    "Resolve 15 non-identical Taskmaster records sharing repeated conversation_id values before counting/splitting."
+    "Resolve 15 non-identical Taskmaster records sharing repeated conversation_id values before counting/splitting.",
+    "HINT3 train has 22 distinct rows with exact normalized-text overlap to CLINC in-scope and/or SLURP train (12 CLINC rows, 11 SLURP rows, one row in both); most are generic short phrases and require semantic/lineage adjudication, not automatic leakage labeling."
   ],
   "not_audited_yet": [
     "SGD utterance files; schemas only were audited.",
     "HWU and Banking77 cross-source exact/near-duplicate scans.",
     "MASSIVE official archive; Bavard derivative row-level lineage."
   ],
-  "no_training_or_tuning": true
+  "no_training_or_tuning": true,
+  "audit_corrections": [
+    {
+      "item": "HINT3 train cross-source exact-overlap count",
+      "prior_value": 0,
+      "corrected_distinct_rows": 22,
+      "reason": "Independent raw pinned-file recheck found exact normalized-text matches omitted from the original audit aggregation.",
+      "raw_category_counts": {
+        "clinc_in_scope_rows": 12,
+        "slurp_train_rows": 11,
+        "intersection_rows": 1
+      },
+      "semantic_conclusion": "No automatic leakage conclusion; many are common generic phrases."
+    }
+  ]
 }
