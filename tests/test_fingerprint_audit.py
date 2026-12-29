@@ -13,19 +13,53 @@ from amorph_autotrainer.fingerprint_audit import (
 )
 
 
+def _sha(index: int) -> str:
+    return f"{index:064x}"
+
+
+def _blob(index: int) -> str:
+    return f"{index:040x}"
+
+
+def _pin(path: str, index: int, *, source_id: str | None = None) -> dict:
+    return {
+        "path": path,
+        "git_blob_sha": _blob(index),
+        "raw_sha256": _sha(index),
+        "size_bytes": 1000 + index,
+    }
+
+
 def make_manifest() -> dict:
-    a, b, c, d, e, f = [char * 64 for char in "123456"]
+    train_files = [
+        {
+            "path": f"train/dialogues_{index:03d}.json",
+            "git_blob_sha": f"{index:040x}",
+            "size_bytes": 100 + index,
+        }
+        for index in range(1, 128)
+    ]
+
+    clinc_pin = _pin("data/data_full.json", 501)
+    slurp_pin = _pin("dataset/slurp/train.jsonl", 502)
+    hint_pins = [
+        _pin("dataset/v1/train/curekart_train.csv", 503),
+        _pin("dataset/v1/train/powerplay11_train.csv", 504),
+        _pin("dataset/v1/train/sofmattress_train.csv", 505),
+    ]
+    sgd_schema_pin = _pin("train/schema.json", 506)
+
     return {
         "sgd_commit": "a" * 40,
         "sgd_train_tree_sha": "b" * 40,
-        "sgd_train_files": [
-            {
-                "path": f"train/dialogues_{index:03d}.json",
-                "git_blob_sha": f"{index:040x}",
-                "size_bytes": 100 + index,
-            }
-            for index in range(1, 128)
-        ],
+        "sgd_train_files": train_files,
+        "sgd_schema_file": {
+            "source_id": "sgd",
+            "repository": "google-research-datasets/dstc8-schema-guided-dialogue",
+            "commit": "a" * 40,
+            "license": "CC BY-SA 4.0",
+            **sgd_schema_pin,
+        },
         "schema": {
             "services": ["Banks_1", "Hotels_1"],
             "domains": ["Banks", "Hotels"],
@@ -34,14 +68,82 @@ def make_manifest() -> dict:
                 "Hotels_1::BookHotel",
             ],
         },
-        "normalization": "Unicode NFKC + lowercase + whitespace collapse + trim.",
+        "normalization": (
+            "Unicode NFKC + lowercase + whitespace-collapse + trim; punctuation retained."
+        ),
         "datasets": {
-            "clinc_in_scope": sorted([a, b, c]),
-            "clinc_oos": [d],
-            "slurp_train": sorted([b, e]),
-            "hint3_train": sorted([a, b, f]),
+            "clinc_in_scope": sorted([_sha(1), _sha(2), _sha(3)]),
+            "clinc_oos": [_sha(4)],
+            "slurp_train": sorted([_sha(2), _sha(5)]),
+            "hint3_train": sorted([_sha(1), _sha(2), _sha(6)]),
+        },
+        "dataset_sources": {
+            "clinc_in_scope": {
+                "source_id": "clinc150_data_full",
+                "repository": "clinc/oos-eval",
+                "commit": "c" * 40,
+                "license": "CC BY 3.0",
+                "partition": "train",
+                "files": [clinc_pin],
+            },
+            "clinc_oos": {
+                "source_id": "clinc150_data_full",
+                "repository": "clinc/oos-eval",
+                "commit": "c" * 40,
+                "license": "CC BY 3.0",
+                "partition": "oos_train",
+                "files": [copy.deepcopy(clinc_pin)],
+            },
+            "slurp_train": {
+                "source_id": "slurp_text",
+                "repository": "pswietojanski/slurp",
+                "commit": "d" * 40,
+                "license": "CC BY 4.0",
+                "partition": "train",
+                "files": [slurp_pin],
+            },
+            "hint3_train": {
+                "source_id": "hint3_v1",
+                "repository": "hellohaptik/HINT3",
+                "commit": "e" * 40,
+                "license": "ODbL 1.0 database; DBCL 1.0 contents",
+                "partition": "train",
+                "files": hint_pins,
+            },
         },
     }
+
+
+def make_source_registry(manifest: dict) -> dict:
+    """Return an independent copy of the authoritative source registry fixture."""
+    source_records = [
+        {
+            "id": "sgd",
+            "repo": "google-research-datasets/dstc8-schema-guided-dialogue",
+            "commit": manifest["sgd_commit"],
+            "license": "CC BY-SA 4.0",
+            "train_dialogue_tree_sha": manifest["sgd_train_tree_sha"],
+            "files": copy.deepcopy(manifest["sgd_train_files"])
+            + [copy.deepcopy(manifest["sgd_schema_file"])],
+        }
+    ]
+
+    for source_id in ("clinc150_data_full", "slurp_text", "hint3_v1"):
+        descriptor = next(
+            item
+            for item in manifest["dataset_sources"].values()
+            if item["source_id"] == source_id
+        )
+        source_records.append(
+            {
+                "id": source_id,
+                "repo": descriptor["repository"],
+                "commit": descriptor["commit"],
+                "license": descriptor["license"],
+                "files": copy.deepcopy(descriptor["files"]),
+            }
+        )
+    return {"source_records": source_records}
 
 
 def write_manifest(path: Path, manifest: dict) -> None:
@@ -97,7 +199,7 @@ def test_rejects_missing_or_non_contiguous_sgd_shard(tmp_path):
 def test_rejects_invalid_or_unsorted_fingerprint(tmp_path):
     path = tmp_path / "manifest.json"
     manifest = make_manifest()
-    manifest["datasets"]["slurp_train"] = ["f" * 64, "1" * 64]
+    manifest["datasets"]["slurp_train"] = [_sha(6), _sha(1)]
     write_manifest(path, manifest)
 
     with pytest.raises(FingerprintAuditError, match="sorted lexicographically"):
@@ -107,7 +209,7 @@ def test_rejects_invalid_or_unsorted_fingerprint(tmp_path):
 def test_rejects_duplicate_fingerprints(tmp_path):
     path = tmp_path / "manifest.json"
     manifest = make_manifest()
-    manifest["datasets"]["hint3_train"] = ["1" * 64, "1" * 64]
+    manifest["datasets"]["hint3_train"] = [_sha(1), _sha(1)]
     write_manifest(path, manifest)
 
     with pytest.raises(FingerprintAuditError, match="sorted|duplicate"):
@@ -124,21 +226,7 @@ def test_rejects_bad_schema_service_domain_relationship(tmp_path):
         audit_fingerprint_manifest(path)
 
 
-def make_source_registry(manifest: dict) -> dict:
-    return {
-        "source_records": [
-            {
-                "id": "sgd",
-                "repo": "google-research-datasets/dstc8-schema-guided-dialogue",
-                "commit": manifest["sgd_commit"],
-                "train_dialogue_tree_sha": manifest["sgd_train_tree_sha"],
-                "files": copy.deepcopy(manifest["sgd_train_files"]),
-            }
-        ]
-    }
-
-
-def test_fingerprint_manifest_cross_checks_authoritative_source_registry(tmp_path):
+def test_fingerprint_manifest_cross_checks_all_authoritative_source_pins(tmp_path):
     manifest_path = tmp_path / "manifest.json"
     registry_path = tmp_path / "source_registry.json"
     manifest = make_manifest()
@@ -152,20 +240,47 @@ def test_fingerprint_manifest_cross_checks_authoritative_source_registry(tmp_pat
         "sgd_dialogue_shards_matched": 127,
         "sgd_commit_matched": True,
         "sgd_train_tree_sha_matched": True,
+        "sgd_schema_file_matched": True,
+        "dataset_file_references_matched": 6,
+        "dataset_unique_source_files_matched": 5,
     }
 
 
-def test_fingerprint_manifest_rejects_source_registry_pin_mismatch(tmp_path):
+@pytest.mark.parametrize(
+    ("source_id", "file_path"),
+    [
+        ("sgd", "train/dialogues_001.json"),
+        ("sgd", "train/schema.json"),
+        ("clinc150_data_full", "data/data_full.json"),
+        ("slurp_text", "dataset/slurp/train.jsonl"),
+        ("hint3_v1", "dataset/v1/train/curekart_train.csv"),
+    ],
+)
+def test_fingerprint_manifest_rejects_source_registry_pin_mismatch(
+    tmp_path, source_id, file_path
+):
     manifest_path = tmp_path / "manifest.json"
     registry_path = tmp_path / "source_registry.json"
     manifest = make_manifest()
     registry = make_source_registry(manifest)
-    registry["source_records"][0]["files"][0]["git_blob_sha"] = "0" * 40
+    record = next(item for item in registry["source_records"] if item["id"] == source_id)
+    pin = next(item for item in record["files"] if item["path"] == file_path)
+    pin["git_blob_sha"] = "0" * 40
     write_manifest(manifest_path, manifest)
     write_manifest(registry_path, registry)
 
     with pytest.raises(FingerprintAuditError, match="pin mismatch"):
         audit_fingerprint_manifest(manifest_path, registry_path)
+
+
+def test_fingerprint_manifest_rejects_wrong_partition_or_source_mapping(tmp_path):
+    path = tmp_path / "manifest.json"
+    manifest = make_manifest()
+    manifest["dataset_sources"]["clinc_oos"]["partition"] = "test"
+    write_manifest(path, manifest)
+
+    with pytest.raises(FingerprintAuditError, match="partition"):
+        audit_fingerprint_manifest(path)
 
 
 def test_cli_writes_machine_readable_summary(tmp_path, capsys):
