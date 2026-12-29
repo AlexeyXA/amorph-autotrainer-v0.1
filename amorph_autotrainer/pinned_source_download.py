@@ -76,12 +76,23 @@ def build_sgd_download_plan(manifest: dict[str, Any]) -> list[dict[str, Any]]:
     ]
     stats = sgd.get("statistics", {})
     expected_count = stats.get("train_dialogue_files") if isinstance(stats, dict) else None
-    if not isinstance(expected_count, int) or expected_count <= 0:
+    if type(expected_count) is not int or expected_count <= 0:
         raise PinnedSourceDownloadError("SGD statistics.train_dialogue_files is missing/invalid.")
+    expected_total_bytes = stats.get("train_dialogue_files_total_bytes")
+    if type(expected_total_bytes) is not int or expected_total_bytes <= 0:
+        raise PinnedSourceDownloadError("SGD statistics.train_dialogue_files_total_bytes is missing/invalid.")
+    pinned_total_bytes = sum(_blob_and_size(pin, "sgd")[1] for pin in shards)
+    if pinned_total_bytes != expected_total_bytes:
+        raise PinnedSourceDownloadError(
+            f"SGD train shard byte-total mismatch: expected {expected_total_bytes}, pins sum to {pinned_total_bytes}."
+        )
     if len(schema) != 1:
         raise PinnedSourceDownloadError(
             f"Expected one pinned SGD train/schema.json, found {len(schema)}."
         )
+    train_tree_sha = sgd.get("train_dialogue_tree_sha")
+    if not isinstance(train_tree_sha, str) or not re.fullmatch(r"[0-9a-f]{40}", train_tree_sha):
+        raise PinnedSourceDownloadError("SGD train_dialogue_tree_sha is missing/invalid.")
     if len(shards) != expected_count:
         raise PinnedSourceDownloadError(
             f"SGD train shard count mismatch: expected {expected_count}, found {len(shards)}."
@@ -259,7 +270,7 @@ def materialize_sgd_audit_inputs(
     work_dir: str | Path,
     *,
     opener: Callable[..., Any] = urllib.request.urlopen,
-) -> tuple[Path, Path, Path, list[dict[str, Any]]]:
+) -> tuple[Path, Path, Path, Path, list[dict[str, Any]]]:
     """Download only pinned SGD train + CLINC/SLURP/HINT3 train comparison inputs."""
     root = Path(work_dir)
     plan = build_sgd_download_plan(manifest)
