@@ -108,7 +108,11 @@ def sgd_fixture(tmp_path: Path) -> dict[str, Path]:
     )
 
     banking_path = tmp_path / "banking_train.csv"
-    banking_bytes = b"text,category\\nHello World,custom_label\\nUnique Bank text,other_label\\n"
+    banking_bytes = (
+        b"text,category" + bytes((10,))
+        + b"Hello World,custom_label" + bytes((10,))
+        + b"Unique Bank text,other_label" + bytes((10,))
+    )
     banking_pin = _write_pinned(
         tmp_path / "banking-source", "banking_data/train.csv", banking_bytes
     )
