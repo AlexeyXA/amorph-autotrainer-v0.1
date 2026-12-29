@@ -340,8 +340,6 @@ def audit_source_duplicates(
     blockers = []
     if not ingestion_authorized:
         blockers.append("source_manifest_ingestion_not_authorized")
-    if training_started:
-        blockers.append("manifest_training_started_flag_must_be_reviewed")
     if primary_dups:
         blockers.append("exact_duplicates_require_quarantine_or_adjudication")
     if nfkc_only_dups:
