@@ -138,6 +138,9 @@ def test_secondary_nfkc_audit_finds_compatibility_text_collision(tmp_path):
     assert report["primary_duplicate_groups"] == 0
     assert report["nfkc_duplicate_groups"] == 1
     assert report["nfkc_duplicate_excess_rows"] == 1
+    assert report["nfkc_compatibility_collision_groups"] == 1
+    assert report["gate_status"] == "BLOCKED"
+    assert "unicode_nfkc_compatibility_collisions_require_review" in report["gate_blockers"]
 
 
 def test_manifest_file_hash_mismatch_fails_closed(tmp_path):
@@ -190,3 +193,77 @@ def test_duplicate_row_id_fails_closed(tmp_path):
 
     with pytest.raises(SourceAuditError, match="Duplicate row_id"):
         audit_source_duplicates(manifest_path, rows_path)
+
+
+def test_official_source_test_partition_cannot_be_used_for_training(tmp_path):
+    manifest_path = tmp_path / "manifest.json"
+    rows_path = tmp_path / "rows.jsonl"
+    make_manifest(manifest_path)
+    write_jsonl(rows_path, [
+        row(
+            text="official test example",
+            row_id="official-test-1",
+            original_split="dataset/v1/test",
+            experiment_split="train",
+        ),
+    ])
+
+    report = audit_source_duplicates(manifest_path, rows_path)
+
+    assert report["source_partition_policy_violation_rows"] == 1
+    assert report["gate_status"] == "BLOCKED"
+    assert "source_test_or_development_partition_policy_violation" in report["gate_blockers"]
+    assert report["source_partition_policy_violation_preview"][0]["reason"] == (
+        "official_source_test_must_remain_confirmatory_or_reserved"
+    )
+
+
+def test_source_group_cannot_span_original_train_and_test_partitions(tmp_path):
+    manifest_path = tmp_path / "manifest.json"
+    rows_path = tmp_path / "rows.jsonl"
+    make_manifest(manifest_path)
+    write_jsonl(rows_path, [
+        row(
+            text="original train turn",
+            row_id="train-turn",
+            group_id="dialogue-shared",
+            lineage_id="dialogue-lineage",
+            original_split="train",
+            experiment_split="confirmatory",
+        ),
+        row(
+            text="original test turn",
+            row_id="test-turn",
+            group_id="dialogue-shared",
+            lineage_id="dialogue-lineage",
+            original_split="test",
+            experiment_split="confirmatory",
+        ),
+    ])
+
+    report = audit_source_duplicates(manifest_path, rows_path)
+
+    assert report["group_split_conflict_groups"] == 0
+    assert report["original_group_split_conflict_groups"] == 1
+    assert report["experiment_split_status"] == "leakage_detected"
+    assert report["gate_status"] == "BLOCKED"
+    assert "same_lineage_group_spans_multiple_original_source_splits" in report["gate_blockers"]
+
+
+def test_source_dev_partition_cannot_be_mapped_to_fit(tmp_path):
+    manifest_path = tmp_path / "manifest.json"
+    rows_path = tmp_path / "rows.jsonl"
+    make_manifest(manifest_path)
+    write_jsonl(rows_path, [
+        row(
+            text="dev example",
+            row_id="dev-1",
+            original_split="dev",
+            experiment_split="train",
+        ),
+    ])
+
+    report = audit_source_duplicates(manifest_path, rows_path)
+
+    assert report["source_partition_policy_violation_rows"] == 1
+    assert report["gate_status"] == "BLOCKED"
