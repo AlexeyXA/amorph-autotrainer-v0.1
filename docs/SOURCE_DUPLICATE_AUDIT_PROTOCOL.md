@@ -81,6 +81,23 @@ SHA-256 fingerprints are not anonymization: short public utterances may be recov
 
 `amorph_autotrainer/fingerprint_audit.py` and `scripts/audit_fingerprint_manifest.py` validate the hash-only manifest before the large source download. They require 127 contiguous SGD train shard entries, valid sorted unique SHA-256 sets, valid schema inventories, and exact agreement between the manifest's SGD commit/tree and all 127 shard paths, Git blob SHAs, raw SHA-256 values and byte sizes in `oos_source_registry.v0.1.json`, plus each comparison dataset's pinned commit, license and source file integrity pins. The report contains only cardinalities and set-intersection counts; it does not print individual fingerprints. The latest preflight cross-check matched 127/127 SGD dialogue-shard raw SHA-256, Git blob and byte-size pins; the train schema pin; and all six dataset file references (five unique source files) against the authoritative source registry. Synthetic tests cover valid intersections, malformed hashes, duplicate/unsorted fingerprints, missing shards, schema inconsistencies, missing raw-SHA pins, and cross-manifest pin drift.
 
+## Raw-source fingerprint recomputation (2026-12-29)
+
+The fingerprint manifest is no longer accepted on schema and registry cross-checks alone. The train-only runner passes the same manifest into \`audit_sgd_train\`; after downloading and verifying the pinned CLINC, SLURP and HINT3 train files, the parser independently recomputes all four SHA-256 text sets from raw bytes and requires exact set equality with the hash-only manifest. A mismatch in even one fingerprint fails the source audit. The same raw-derived sets are used to recalculate pairwise, triple and union intersections; no individual fingerprints are emitted.
+
+The first successful raw-source recomputation was workflow run **#52524384504**, artifact **#18145742058**, code HEAD \`027d950d15c3ea0145ee28792cc68abfe1a11798\`. All four sets matched exactly:
+
+| Dataset | Unique normalized texts recomputed | Exact manifest match |
+|---|---:|---|
+| CLINC in-scope train | 15,000 | Yes |
+| CLINC OOS train | 100 | Yes |
+| SLURP train | 11,502 | Yes |
+| HINT3 v1 train | 1,371 | Yes |
+
+The intersections independently recomputed from those raw-derived sets were: CLINC in-scope–SLURP 102; CLINC in-scope–HINT3 11; SLURP–HINT3 11; triple intersection 4; HINT3 in CLINC in-scope ∪ SLURP 18; all CLINC OOS intersections 0. These equal the separate hash-only preflight output. Thus the manifest's set contents and intersection counts are content-verified against the pinned raw files, not merely syntactically valid.
+
+The workflow artifact ZIP contained exactly two JSON reports: \`sgd-train-only-audit.json\` and \`sgd-fingerprint-audit.json\`. It contained no source payloads, raw utterances or individual text fingerprints. The raw sources remained in the ephemeral GitHub runner directory.
+
 ## Reproducible SGD train-only download and audit
 
 \`amorph_autotrainer/pinned_source_download.py\` and \`scripts/audit_sgd_train_only.py\` provide a single bounded runner:
