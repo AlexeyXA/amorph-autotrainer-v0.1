@@ -1,0 +1,192 @@
+import json
+from pathlib import Path
+
+import pytest
+
+from amorph_autotrainer.source_audit import (
+    SourceAuditError,
+    audit_source_duplicates,
+)
+
+
+def make_manifest(path: Path) -> dict:
+    manifest = {
+        "source_records": [
+            {
+                "id": "source_a",
+                "repo": "owner/source-a",
+                "commit": "a" * 40,
+                "license": "CC BY 4.0",
+                "files": [
+                    {
+                        "path": "data/a.csv",
+                        "raw_sha256": "1" * 64,
+                        "size_bytes": 100,
+                    }
+                ],
+            },
+            {
+                "id": "source_b",
+                "repo": "owner/source-b",
+                "commit": "b" * 40,
+                "license": "CC BY 4.0",
+                "files": [
+                    {
+                        "path": "data/b.csv",
+                        "raw_sha256": "2" * 64,
+                        "size_bytes": 200,
+                    }
+                ],
+            },
+        ]
+    }
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    return manifest
+
+
+def row(
+    *,
+    source_id: str = "source_a",
+    repository: str = "owner/source-a",
+    commit: str = "a" * 40,
+    file_path: str = "data/a.csv",
+    raw_file_sha256: str = "1" * 64,
+    text: str = "Example text",
+    row_id: str = "row-1",
+    group_id: str = "conversation-1",
+    lineage_id: str = "root-a",
+    intent: str = "example",
+    original_split: str = "train",
+    experiment_split: str = "train",
+) -> dict:
+    return {
+        "source_id": source_id,
+        "repository": repository,
+        "commit": commit,
+        "file_path": file_path,
+        "raw_file_sha256": raw_file_sha256,
+        "license": "CC BY 4.0",
+        "original_split": original_split,
+        "domain": "demo",
+        "intent": intent,
+        "row_id": row_id,
+        "group_id": group_id,
+        "lineage_id": lineage_id,
+        "experiment_split": experiment_split,
+        "text": text,
+    }
+
+
+def write_jsonl(path: Path, rows: list[dict]) -> None:
+    path.write_text(
+        "".join(json.dumps(item, ensure_ascii=False) + "\n" for item in rows),
+        encoding="utf-8",
+    )
+
+
+def test_detects_cross_source_exact_duplicates_and_group_leakage(tmp_path):
+    manifest_path = tmp_path / "manifest.json"
+    rows_path = tmp_path / "rows.jsonl"
+    make_manifest(manifest_path)
+    write_jsonl(rows_path, [
+        row(text="Hello   World", row_id="a-1", group_id="dialogue-42",
+            lineage_id="dialogue-family", experiment_split="train"),
+        row(
+            source_id="source_b",
+            repository="owner/source-b",
+            commit="b" * 40,
+            file_path="data/b.csv",
+            raw_file_sha256="2" * 64,
+            text=" hello world ",
+            row_id="b-1",
+            group_id="dialogue-42",
+            lineage_id="dialogue-family",
+            intent="salutation",
+            experiment_split="confirmatory",
+        ),
+    ])
+
+    report = audit_source_duplicates(manifest_path, rows_path)
+
+    assert report["audit_status"] == "complete"
+    assert report["gate_status"] == "BLOCKED"
+    assert report["primary_duplicate_groups"] == 1
+    assert report["primary_duplicate_excess_rows"] == 1
+    assert report["cross_source_duplicate_groups"] == 1
+    assert report["cross_lineage_duplicate_groups"] == 0
+    assert report["group_split_conflict_groups"] == 1
+    assert report["experiment_split_status"] == "leakage_detected"
+    assert "exact_duplicates_require_quarantine_or_adjudication" in report["gate_blockers"]
+    preview = report["primary_duplicate_group_preview"][0]
+    assert preview["within_source_intent_conflict"] is False
+    assert preview["cross_experiment_split"] is True
+    assert "Hello" not in json.dumps(report)
+
+
+def test_secondary_nfkc_audit_finds_compatibility_text_collision(tmp_path):
+    manifest_path = tmp_path / "manifest.json"
+    rows_path = tmp_path / "rows.jsonl"
+    make_manifest(manifest_path)
+    write_jsonl(rows_path, [
+        row(text="ＡＢＣ", row_id="a-1", experiment_split="train"),
+        row(text="ABC", row_id="a-2", group_id="conversation-2",
+            experiment_split="train"),
+    ])
+
+    report = audit_source_duplicates(manifest_path, rows_path)
+
+    assert report["primary_duplicate_groups"] == 0
+    assert report["nfkc_duplicate_groups"] == 1
+    assert report["nfkc_duplicate_excess_rows"] == 1
+
+
+def test_manifest_file_hash_mismatch_fails_closed(tmp_path):
+    manifest_path = tmp_path / "manifest.json"
+    rows_path = tmp_path / "rows.jsonl"
+    make_manifest(manifest_path)
+    bad = row(raw_file_sha256="f" * 64)
+    write_jsonl(rows_path, [bad])
+
+    with pytest.raises(SourceAuditError, match="raw SHA-256 differs"):
+        audit_source_duplicates(manifest_path, rows_path)
+
+
+def test_missing_required_provenance_field_fails_closed(tmp_path):
+    manifest_path = tmp_path / "manifest.json"
+    rows_path = tmp_path / "rows.jsonl"
+    make_manifest(manifest_path)
+    bad = row()
+    del bad["original_split"]
+    write_jsonl(rows_path, [bad])
+
+    with pytest.raises(SourceAuditError, match="missing provenance fields"):
+        audit_source_duplicates(manifest_path, rows_path)
+
+
+def test_group_reused_within_one_experiment_split_is_not_leakage(tmp_path):
+    manifest_path = tmp_path / "manifest.json"
+    rows_path = tmp_path / "rows.jsonl"
+    make_manifest(manifest_path)
+    write_jsonl(rows_path, [
+        row(text="first turn", row_id="turn-1", group_id="dialogue-9"),
+        row(text="second turn", row_id="turn-2", group_id="dialogue-9"),
+    ])
+
+    report = audit_source_duplicates(manifest_path, rows_path)
+
+    assert report["experiment_split_status"] == "group_isolation_pass"
+    assert report["group_split_conflict_groups"] == 0
+    assert report["gate_status"] == "PASS"
+
+
+def test_duplicate_row_id_fails_closed(tmp_path):
+    manifest_path = tmp_path / "manifest.json"
+    rows_path = tmp_path / "rows.jsonl"
+    make_manifest(manifest_path)
+    write_jsonl(rows_path, [
+        row(text="one", row_id="same-id"),
+        row(text="two", row_id="same-id"),
+    ])
+
+    with pytest.raises(SourceAuditError, match="Duplicate row_id"):
+        audit_source_duplicates(manifest_path, rows_path)
