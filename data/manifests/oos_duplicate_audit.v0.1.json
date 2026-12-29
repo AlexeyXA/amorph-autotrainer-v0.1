@@ -78,37 +78,126 @@
     },
     "train_test_shared_exact_texts": 19,
     "cross_bot_duplicate_text_groups": 29,
-    "exact_train_rows_matching_clinc_or_slurp": 22,
+    "exact_train_rows_matching_clinc_or_slurp": 19,
     "exact_test_rows_matching_slurp_train": 4,
     "exact_test_rows_matching_clinc_in_scope": 1,
     "cross_source_train_exact_match_recheck": {
-      "method": "Independent second pass over the exact pinned HINT3 train CSVs, CLINC data_full train/oos_train, and SLURP train; Unicode NFKC, lowercase, whitespace collapse, trim; punctuation retained.",
+      "method": "Independent second pass over exact pinned HINT3 train CSVs, CLINC data_full train/oos_train and SLURP train; Unicode NFKC, lowercase, whitespace collapse, trim; punctuation retained.",
       "clinc_in_scope_exact_match_rows": 12,
       "clinc_in_scope_unique_texts": 11,
       "clinc_oos_train_exact_match_rows": 0,
       "slurp_train_exact_match_rows": 11,
       "slurp_train_unique_texts": 11,
-      "rows_matching_both_clinc_and_slurp": 1,
-      "distinct_hint3_train_rows_affected": 22,
+      "row_identities_matching_both_clinc_and_slurp": 4,
+      "distinct_hint3_train_rows_affected": 19,
       "distinct_normalized_texts_across_match_sets": 18,
       "by_bot": {
         "curekart": {
+          "union_rows": 1,
           "clinc_in_scope_rows": 0,
           "slurp_train_rows": 1,
-          "distinct_rows_affected": 1
+          "both_sources_rows": 0
         },
         "powerplay11": {
+          "union_rows": 14,
           "clinc_in_scope_rows": 9,
           "slurp_train_rows": 8,
-          "distinct_rows_affected": 17
+          "both_sources_rows": 3
         },
         "sofmattress": {
+          "union_rows": 4,
           "clinc_in_scope_rows": 3,
           "slurp_train_rows": 2,
-          "distinct_rows_affected": 4
+          "both_sources_rows": 1
         }
       },
-      "caveat": "These are literal exact normalized-text overlaps only. Most are generic short greetings, acknowledgements or negation; exact lexical equality does not prove common lineage, semantic-equivalent intent, or train/test leakage. The previous zero count was incorrect under the audit's stated normalization."
+      "row_refs": [
+        {
+          "bot": "curekart",
+          "file": "dataset/v1/train/curekart_train.csv",
+          "csv_lines": [
+            151
+          ],
+          "matched_against": [
+            "slurp_train"
+          ]
+        },
+        {
+          "bot": "powerplay11",
+          "file": "dataset/v1/train/powerplay11_train.csv",
+          "csv_lines": [
+            94,
+            399,
+            402,
+            404,
+            415,
+            449
+          ],
+          "matched_against": [
+            "clinc_in_scope"
+          ]
+        },
+        {
+          "bot": "powerplay11",
+          "file": "dataset/v1/train/powerplay11_train.csv",
+          "csv_lines": [
+            446,
+            447,
+            450,
+            451,
+            455
+          ],
+          "matched_against": [
+            "slurp_train"
+          ]
+        },
+        {
+          "bot": "powerplay11",
+          "file": "dataset/v1/train/powerplay11_train.csv",
+          "csv_lines": [
+            452,
+            453,
+            454
+          ],
+          "matched_against": [
+            "clinc_in_scope",
+            "slurp_train"
+          ]
+        },
+        {
+          "bot": "sofmattress",
+          "file": "dataset/v1/train/sofmattress_train.csv",
+          "csv_lines": [
+            265,
+            278
+          ],
+          "matched_against": [
+            "clinc_in_scope"
+          ]
+        },
+        {
+          "bot": "sofmattress",
+          "file": "dataset/v1/train/sofmattress_train.csv",
+          "csv_lines": [
+            213
+          ],
+          "matched_against": [
+            "slurp_train"
+          ]
+        },
+        {
+          "bot": "sofmattress",
+          "file": "dataset/v1/train/sofmattress_train.csv",
+          "csv_lines": [
+            271
+          ],
+          "matched_against": [
+            "clinc_in_scope",
+            "slurp_train"
+          ]
+        }
+      ],
+      "caveat": "Literal exact normalized-text overlaps only. Most are generic short greetings, acknowledgements or negation; exact lexical equality does not prove common lineage, semantic-equivalent intent or data leakage. The earlier zero was incorrect. An intermediate 22-row estimate was also incorrect: four row identities match both reference corpora, so the union is 12 + 11 - 4 = 19 distinct HINT3 rows."
     },
     "exact_train_rows_matching_clinc_or_slurp_scope": "Distinct HINT3 train rows matching either CLINC in-scope train or SLURP train; CLINC OOS overlap is zero.",
     "shared_text_row_refs": [
@@ -567,7 +656,7 @@
     "Quarantine 102 SLURP train rows that exactly match CLINC in-scope utterances before OOS use.",
     "HINT3 original train/test are not a clean independent split: 19 exact shared text strings.",
     "Resolve 15 non-identical Taskmaster records sharing repeated conversation_id values before counting/splitting.",
-    "HINT3 train has 22 distinct rows with exact normalized-text overlap to CLINC in-scope and/or SLURP train (12 CLINC rows, 11 SLURP rows, one row in both); most are generic short phrases and require semantic/lineage adjudication, not automatic leakage labeling."
+    "HINT3 train has 19 distinct rows with exact normalized-text overlap to CLINC in-scope and/or SLURP train (12 CLINC rows, 11 SLURP rows, four row identities in both); most are generic short phrases and require semantic/lineage adjudication, not automatic leakage labeling."
   ],
   "not_audited_yet": [
     "SGD utterance files; schemas only were audited.",
@@ -586,6 +675,22 @@
         "slurp_train_rows": 11,
         "intersection_rows": 1
       },
+      "semantic_conclusion": "No automatic leakage conclusion; many are common generic phrases."
+    }
+  ],
+  "exact_train_rows_matching_clinc_or_slurp_scope": "Distinct HINT3 train rows matching either CLINC in-scope train or SLURP train; CLINC OOS overlap is zero.",
+  "auditCorrections": [
+    {
+      "item": "HINT3 train cross-source exact-overlap row union",
+      "previous_count": 22,
+      "corrected_distinct_rows": 19,
+      "raw_category_counts": {
+        "clinc_in_scope_rows": 12,
+        "slurp_train_rows": 11,
+        "row_identities_in_both": 4
+      },
+      "distinct_normalized_texts": 18,
+      "reason": "The two category counts are row-level counts. Four HINT3 train row identities match both CLINC and SLURP, so the union is 12 + 11 - 4 = 19. An intermediate calculation subtracted only one intersection and was wrong.",
       "semantic_conclusion": "No automatic leakage conclusion; many are common generic phrases."
     }
   ]
