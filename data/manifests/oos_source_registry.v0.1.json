@@ -448,7 +448,25 @@
       "grok": "pending",
       "adjudication": "not_started"
     },
-    "note": "Counts describe inventory rows, not independent utterances or confirmed OOS labels."
+    "note": "Counts describe inventory rows, not independent utterances or confirmed OOS labels.",
+    "secondary_gpt_review": {
+      "date": "2026-12-29",
+      "rows_with_targeted_second_pass": 16,
+      "rows_not_second_passed": 368,
+      "recommendations": {
+        "MOVE_TO_UNMAPPED": 6,
+        "NARROW_ANCHOR": 7,
+        "REPLACE_ANCHOR": 1,
+        "KEEP_PROVISIONAL_LOW_SUPPORT": 1,
+        "KEEP_COMPOSITE_REVIEW": 1
+      },
+      "original_initial_mapping_fields_preserved": true,
+      "gpt_secondary_review_status_column": "GPT_SECOND_PASS_PROVISIONAL / NOT_REVIEWED",
+      "reviewer_grok": "pending",
+      "adjudication": "not_started",
+      "approval_status": "none",
+      "note": "This is a targeted second pass by the same GPT reviewer, not an independent review and not ground truth. Recommendations live in separate CSV columns; initial_mapping_status and candidate_clinc_labels are unchanged. Grok and owner adjudication remain required before any relabeling, ingestion or training."
+    }
   },
   "raw_hash_audit": {
     "date": "2026-12-29",
