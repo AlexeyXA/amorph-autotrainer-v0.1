@@ -174,7 +174,11 @@ def _near_duplicate_groups(
             "status": "skipped_size_limit",
             "max_rows": max_rows,
             "rows": n,
-            "warning": "Near-duplicate audit and grouped split were skipped above the configured limit.",
+            "warning": (
+                "Similarity-based near-duplicate audit was skipped above the configured limit. "
+                "This does not imply that external group-based splitting was skipped; "
+                "inspect split_method and group_column_used."
+            ),
             "threshold": threshold,
             "pairs": [],
         }
