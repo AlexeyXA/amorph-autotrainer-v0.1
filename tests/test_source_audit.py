@@ -6,6 +6,7 @@ import pytest
 from amorph_autotrainer.source_audit import (
     SourceAuditError,
     audit_source_duplicates,
+    main,
 )
 
 
@@ -299,3 +300,22 @@ def test_unknown_experiment_split_fails_closed(tmp_path):
 
     with pytest.raises(SourceAuditError, match="unknown experiment_split"):
         audit_source_duplicates(manifest_path, rows_path)
+
+
+
+def test_cli_returns_blocked_exit_code_when_gate_is_blocked(tmp_path, capsys):
+    manifest_path = tmp_path / "manifest.json"
+    rows_path = tmp_path / "rows.jsonl"
+    make_manifest(manifest_path)
+    write_jsonl(rows_path, [
+        row(text="single row", row_id="one", experiment_split=""),
+    ])
+
+    exit_code = main([
+        "--manifest", str(manifest_path),
+        "--rows", str(rows_path),
+    ])
+
+    captured = capsys.readouterr()
+    assert exit_code == 3
+    assert '"gate_status": "BLOCKED"' in captured.out
