@@ -10,6 +10,11 @@ from pathlib import Path
 from typing import Any
 
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+_ALLOWED_EXPERIMENT_SPLITS = {
+    "train", "training", "fit", "validation", "valid", "dev", "devel",
+    "acceptance_gate", "gate", "confirmatory", "holdout", "reserved",
+    "source_test", "official_test", "test", "internal_test",
+}
 _REQUIRED = (
     "source_id", "repository", "commit", "file_path", "raw_file_sha256",
     "license", "original_split", "domain", "intent", "row_id", "group_id",
@@ -128,6 +133,14 @@ def audit_source_duplicates(
     dataset split. experiment_split is optional until a new split is frozen.
     """
     pins = _load_pins(Path(manifest_path))
+    try:
+        manifest_document = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise SourceAuditError(f"Cannot read manifest authorization state: {exc}") from exc
+    if not isinstance(manifest_document, dict):
+        raise SourceAuditError("Manifest root must be a JSON object.")
+    ingestion_authorized = manifest_document.get("ingestion_authorized") is True
+    training_started = manifest_document.get("training_started") is True
     primary: dict[str, dict[str, Any]] = {}
     nfkc: dict[str, dict[str, Any]] = {}
     row_ids: set[tuple[str, str, str, str, str]] = set()
@@ -186,6 +199,10 @@ def audit_source_duplicates(
             if not isinstance(experiment_split, str):
                 raise SourceAuditError(f"Line {line_no}: experiment_split must be a string.")
             experiment_split = experiment_split.strip()
+            if experiment_split and experiment_split.casefold() not in _ALLOWED_EXPERIMENT_SPLITS:
+                raise SourceAuditError(
+                    f"Line {line_no} has an unknown experiment_split: {experiment_split!r}"
+                )
             source_tokens = set(re.split(r"[^a-z0-9]+", row["original_split"].casefold()))
             experiment_key = experiment_split.casefold()
             test_holdout_targets = {
@@ -321,6 +338,10 @@ def audit_source_duplicates(
         experiment_status = "group_isolation_pass"
 
     blockers = []
+    if not ingestion_authorized:
+        blockers.append("source_manifest_ingestion_not_authorized")
+    if training_started:
+        blockers.append("manifest_training_started_flag_must_be_reviewed")
     if primary_dups:
         blockers.append("exact_duplicates_require_quarantine_or_adjudication")
     if nfkc_only_dups:
@@ -390,6 +411,12 @@ def audit_source_duplicates(
             "group_split_conflict_groups": len(group_conflicts) > 100,
             "original_group_split_conflict_groups": len(original_group_conflicts) > 100,
             "source_partition_policy_violation_rows": len(source_partition_violations) > 100,
+        },
+        "source_manifest_authorization": {
+            "ingestion_authorized": ingestion_authorized,
+            "training_started": training_started,
+            "manifest_status": manifest_document.get("status"),
+            "note": "A duplicate/group audit PASS is not ingestion authorization; the manifest must explicitly authorize ingestion.",
         },
         "no_training_or_mutation_performed": True,
     }
