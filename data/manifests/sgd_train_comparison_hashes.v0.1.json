@@ -28724,5 +28724,92 @@
   },
   "normalization": "Unicode NFKC + lowercase + whitespace-collapse + trim; punctuation retained.",
   "sgd_commit": "e852981ae34990f4358979625854259302feaa78",
-  "sgd_train_tree_sha": "e51ac0bf13ec1b3f76533ae2816d47f4012dd911"
+  "sgd_train_tree_sha": "e51ac0bf13ec1b3f76533ae2816d47f4012dd911",
+  "dataset_sources": {
+    "clinc_in_scope": {
+      "source_id": "clinc150_data_full",
+      "repository": "clinc/oos-eval",
+      "commit": "828f8093932c8fe6ca7936c3d2e52903b1c523de",
+      "license": "pinned LICENSE says CC BY 3.0; UCI catalog says CC BY 4.0; resolve artifact version",
+      "partition": "train",
+      "files": [
+        {
+          "path": "data/data_full.json",
+          "git_blob_sha": "7a7b26c5f2dfbbf213f3e67d2dd0727e1af545aa",
+          "raw_sha256": "36923c3705a59e08fe9c3883d8bc2dd966ef93e22cb78ac41171782a698d56e0",
+          "size_bytes": 2495390
+        }
+      ]
+    },
+    "clinc_oos": {
+      "source_id": "clinc150_data_full",
+      "repository": "clinc/oos-eval",
+      "commit": "828f8093932c8fe6ca7936c3d2e52903b1c523de",
+      "license": "pinned LICENSE says CC BY 3.0; UCI catalog says CC BY 4.0; resolve artifact version",
+      "partition": "oos_train",
+      "files": [
+        {
+          "path": "data/data_full.json",
+          "git_blob_sha": "7a7b26c5f2dfbbf213f3e67d2dd0727e1af545aa",
+          "raw_sha256": "36923c3705a59e08fe9c3883d8bc2dd966ef93e22cb78ac41171782a698d56e0",
+          "size_bytes": 2495390
+        }
+      ]
+    },
+    "slurp_train": {
+      "source_id": "slurp_text",
+      "repository": "pswietojanski/slurp",
+      "commit": "8eb16545762be97ace75334109d73824217311f1",
+      "license": "text CC BY 4.0; audio CC BY-NC 4.0",
+      "partition": "train",
+      "files": [
+        {
+          "path": "dataset/slurp/train.jsonl",
+          "git_blob_sha": "c7568b5661ea802c9e41204af3d30ef892dcd5c9",
+          "raw_sha256": "4a05a3de6c7f028aff298c4a90196e6a3fecd1938d96fb1c125d6fd10d5e301e",
+          "size_bytes": 12745012
+        }
+      ]
+    },
+    "hint3_train": {
+      "source_id": "hint3_v1",
+      "repository": "hellohaptik/HINT3",
+      "commit": "99965c892ea9a6801a87083d3861b0b04c91a4e7",
+      "license": "ODbL 1.0 database; DBCL 1.0 contents",
+      "partition": "train",
+      "files": [
+        {
+          "path": "dataset/v1/train/curekart_train.csv",
+          "git_blob_sha": "8d088a38683305e9422cbf375233c96102a89ca3",
+          "raw_sha256": "f5dd24f36db6ee00524a6626200a26855139671c641227dff3adaca0c7ac652a",
+          "size_bytes": 29103,
+          "bot": "curekart"
+        },
+        {
+          "path": "dataset/v1/train/powerplay11_train.csv",
+          "git_blob_sha": "660f2d0eff7329a9c6ed2a3bfa362d484a42653b",
+          "raw_sha256": "af230d4aa97e2c01ac378222d3e466b9fddc48c4190bcc30e345e4ca85bf6517",
+          "size_bytes": 21236,
+          "bot": "powerplay11"
+        },
+        {
+          "path": "dataset/v1/train/sofmattress_train.csv",
+          "git_blob_sha": "ff0e09c9dfd409c0f930464b0c6e6ba0bdf04a10",
+          "raw_sha256": "0addf4dc4b9df1e71509da5318d5a9f6e9a5d6eb98b9584d55cab3da7badf4b1",
+          "size_bytes": 11866,
+          "bot": "sofmattress"
+        }
+      ]
+    }
+  },
+  "sgd_schema_file": {
+    "source_id": "sgd",
+    "repository": "google-research-datasets/dstc8-schema-guided-dialogue",
+    "commit": "e852981ae34990f4358979625854259302feaa78",
+    "license": "CC BY-SA 4.0",
+    "path": "train/schema.json",
+    "git_blob_sha": "4d5f81f28d15fbbd3d792dd14afc8e46cefb6e4b",
+    "raw_sha256": "97b6c21673aa7e5c2d1ceef52aa35170c565223cdcbf33bb24c69739bda04a82",
+    "size_bytes": 75764
+  }
 }
