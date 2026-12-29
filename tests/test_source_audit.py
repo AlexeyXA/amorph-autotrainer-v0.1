@@ -480,3 +480,30 @@ def test_non_lineage_source_without_files_still_fails_closed(tmp_path):
 
     with pytest.raises(SourceAuditError, match="files must be a list"):
         audit_source_duplicates(manifest_path, rows_path)
+
+
+def test_lineage_only_bavard_record_cannot_authorize_a_canonical_row(tmp_path):
+    manifest_path = tmp_path / "manifest.json"
+    rows_path = tmp_path / "rows.jsonl"
+    manifest = make_manifest(manifest_path)
+    manifest["source_records"].append({
+        "id": "bavard_meta",
+        "repo": "bavard-ai/nlu-meta-dataset",
+        "commit": "d" * 40,
+        "license": "mixed; inspect upstream source-specific licenses",
+        "role": "lineage_index_only_not_independent",
+    })
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    write_jsonl(rows_path, [row(
+        source_id="bavard_meta",
+        repository="bavard-ai/nlu-meta-dataset",
+        commit="d" * 40,
+        file_path="data/derived.jsonl",
+        raw_file_sha256="d" * 64,
+        row_id="derived-row-1",
+        group_id="bavard:derived-row-1",
+        lineage_id="bavard_meta",
+    )])
+
+    with pytest.raises(SourceAuditError, match="un-pinned file"):
+        audit_source_duplicates(manifest_path, rows_path)
