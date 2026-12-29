@@ -146,6 +146,8 @@ def test_clinc_and_banking_export_preserves_original_train_partitions_and_pins(t
         root, "clinc150_data_full", "clinc/oos-eval",
         "data/data_full.json", clinc_raw,
     )
+    # Current registry uses the historical `sha256` key for CLINC/Banking77.
+    clinc_pin["sha256"] = clinc_pin.pop("raw_sha256")
     clinc = source_record(
         "clinc150_data_full",
         "clinc/oos-eval",
@@ -164,6 +166,7 @@ def test_clinc_and_banking_export_preserves_original_train_partitions_and_pins(t
         root, "banking77", "PolyAI-LDN/task-specific-datasets",
         "banking_data/train.csv", banking_raw,
     )
+    banking_pin["sha256"] = banking_pin.pop("raw_sha256")
     banking = source_record(
         "banking77",
         "PolyAI-LDN/task-specific-datasets",
