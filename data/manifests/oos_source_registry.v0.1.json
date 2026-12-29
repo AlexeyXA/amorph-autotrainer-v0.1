@@ -281,8 +281,41 @@
       "statistics": {
         "utterances": 84212,
         "domains": 78,
-        "intents": 1629
-      }
+        "intents": 1629,
+        "source_breakdown": {
+          "CLINC150": {
+            "domains": 10,
+            "intents": 150,
+            "utterances": 15000
+          },
+          "DSTC8-SGD": {
+            "domains": 46,
+            "intents": 1282,
+            "utterances": 57582
+          },
+          "HINT3": {
+            "domains": 3,
+            "intents": 59,
+            "utterances": 1736
+          },
+          "HWU64": {
+            "domains": 14,
+            "intents": 51,
+            "utterances": 4740
+          },
+          "MultiWOZ 2.2": {
+            "domains": 3,
+            "intents": 27,
+            "utterances": 1246
+          },
+          "Taskmaster2": {
+            "domains": 2,
+            "intents": 60,
+            "utterances": 3908
+          }
+        }
+      },
+      "license_note": "Bavard README says each derivative retains the upstream license; its table lists Taskmaster2 CC BY-SA 4.0, while the pinned original TM-2-2020 README says CC BY 4.0. Treat that derivative subset as blocked pending resolution."
     }
   ],
   "lineage_warnings": [
@@ -290,7 +323,8 @@
     "MASSIVE en-US is localized from SLURP and is not an independent English source.",
     "Bavard contains upstream examples from CLINC, SGD, HINT3, HWU64, MultiWOZ and Taskmaster2.",
     "The two HWU files have different observed label/domain counts and cannot be merged without reconciliation.",
-    "SGD and Taskmaster-2 require dialogue-level grouping; HINT3 requires bot-level grouping."
+    "SGD and Taskmaster-2 require dialogue-level grouping; HINT3 requires bot-level grouping.",
+    "Bavard bundles source subsets that differ materially from upstream full releases: SGD 57,582 utterances; HINT3 1,736; HWU64 4,740; Taskmaster2 3,908. These are not full source counts. Bavard's Taskmaster2 derivative license table says CC BY-SA 4.0 while the primary Taskmaster-2 README says CC BY 4.0."
   ],
   "row_provenance_required": [
     "source_id",
