@@ -1,0 +1,63 @@
+# Pinned-source exact duplicate audit v1.0
+
+Status: research utility only. It does not download data, ingest data into AMORPH, change model defaults or train a model.
+
+## Purpose
+
+The multi-source OOS experiment must not treat a copied, repackaged or re-labelled utterance as an independent example. It must also keep dialogue/session groups intact when a new experiment split is assigned. The audit utility checks those constraints on a canonical JSONL export and verifies that every row points to a file and license entry pinned in \`data/manifests/oos_source_registry.v0.1.json\`.
+
+## Canonical JSONL contract
+
+One JSON object per utterance/turn. Required keys:
+
+| Field | Meaning |
+|---|---|
+| \`source_id\` | Exact \`source_records[].id\` from the registry |
+| \`repository\`, \`commit\` | Exact source repository and immutable commit |
+| \`file_path\` | Exact path in the pinned source commit |
+| \`raw_file_sha256\` | SHA-256 of raw bytes, matching the registry |
+| \`license\` | Exact license statement copied from the registry |
+| \`original_split\` | Original dataset partition, never overwritten |
+| \`domain\`, \`intent\` | Original source taxonomy; empty string only when absent |
+| \`row_id\` | Stable row/utterance identifier, unique within the pinned file |
+| \`group_id\` | Stable, namespaced parent group (dialogue, conversation, session, bot/source group, or row for ungrouped records) |
+| \`lineage_id\` | Stable identifier for the upstream source lineage |
+| \`text\` | Utterance text used only in-memory to derive hashes |
+
+Optional \`experiment_split\` records the new proposed split assignment (for example \`train\`, \`validation\`, \`acceptance_gate\`, \`confirmatory\`). If it is absent, exact duplicates are still audited but group isolation is reported as unproven and the gate remains blocked.
+
+The \`group_id\` must be stable and namespaced within its lineage. For dialogue corpora, all turns from a conversation share the same group ID. For HINT3, bot identity must be retained; whether bot-level grouping is feasible for a four-way split is a separate design decision, not something this tool invents. For ungrouped single-utterance corpora, use a stable row-level group ID rather than a random split assignment.
+
+## What is checked
+
+1. Every row must match an exact source ID, repository, commit, file path, raw SHA-256 and license statement in the pinned manifest. Unhashed files are rejected.
+2. Required provenance fields, row IDs and non-empty text are validated. Duplicate row IDs fail closed.
+3. Primary exact duplicates use the same conservative normalization as AMORPH: whitespace collapse, strip and casefold.
+4. A secondary Unicode NFKC normalization flags compatibility-character collisions separately; it does not silently replace the primary result.
+5. Duplicate groups are classified by source, lineage, original split, experiment split and per-source intent disagreement.
+6. A lineage/group identity appearing in more than one experiment split is flagged as group leakage.
+7. Reports contain SHA-256 keys and bounded provenance samples, never raw utterance text.
+
+## What is not checked
+
+- No semantic or near-duplicate detection. Character/embedding similarity requires a separately pre-registered method and human adjudication; it must not be silently treated as a duplicate label.
+- No automatic row deletion, relabelling or split assignment.
+- No proof of semantic independence merely because exact texts differ.
+- No guarantee that the selected in-scope/OOS taxonomy is correct.
+- No license interpretation; the registry license decision must be resolved by the project owner/legal review.
+- No training or benchmark execution.
+
+## Run
+
+\`\`\`bash
+python scripts/audit_source_duplicates.py \\
+  --manifest data/manifests/oos_source_registry.v0.1.json \\
+  --rows /path/to/canonical_source_rows.jsonl \\
+  --report /path/to/source_duplicate_audit.json
+\`\`\`
+
+The script exits non-zero for invalid or unpinned input. A completed report can still have \`gate_status: BLOCKED\`: duplicates require quarantine/adjudication, and a missing or partial experiment split does not prove group isolation. Do not treat successful script execution as permission to train.
+
+## Current status
+
+The canonical multi-source row export does not yet exist. The manifest now pins raw SHA-256 for 16 files, but the MASSIVE release archive remains unhashed and SGD dialogue payloads are not yet listed/pinned. This utility therefore has synthetic unit-test coverage only; no external corpus duplicate count is claimed.
