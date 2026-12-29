@@ -79,6 +79,8 @@ A set-level recomputation from this hash manifest gives: CLINC in-scope intersec
 
 SHA-256 fingerprints are not anonymization: short public utterances may be recovered by dictionary matching. This manifest is appropriate only for these already-public source corpora and should not be used to publish hashes of private or user-generated utterances.
 
+`amorph_autotrainer/fingerprint_audit.py` and `scripts/audit_fingerprint_manifest.py` validate the hash-only manifest before the large source download. They require 127 contiguous SGD train shard entries, valid sorted unique SHA-256 sets, valid schema inventories, and exact agreement between the manifest's SGD commit/tree and all 127 shard paths, Git blob SHAs and byte sizes in `oos_source_registry.v0.1.json`. The report contains only cardinalities and set-intersection counts; it does not print individual fingerprints. Synthetic tests cover valid intersections, malformed hashes, duplicate/unsorted fingerprints, missing shards, schema inconsistencies and cross-manifest pin drift.
+
 ## Reproducible SGD train-only download and audit
 
 \`amorph_autotrainer/pinned_source_download.py\` and \`scripts/audit_sgd_train_only.py\` provide a single bounded runner:
