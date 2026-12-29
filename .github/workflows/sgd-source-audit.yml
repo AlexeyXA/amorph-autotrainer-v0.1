@@ -39,11 +39,7 @@ jobs:
         run: python -m pip install -e ".[test]"
 
       - name: Validate hash-only source fingerprints
-        run: |
-          python scripts/audit_fingerprint_manifest.py \\
-            --manifest data/manifests/sgd_train_comparison_hashes.v0.1.json \\
-            --source-registry data/manifests/oos_source_registry.v0.1.json \\
-            --report "$RUNNER_TEMP/sgd-fingerprint-audit.json"
+        run: python scripts/audit_fingerprint_manifest.py --manifest data/manifests/sgd_train_comparison_hashes.v0.1.json --source-registry data/manifests/oos_source_registry.v0.1.json --report "$RUNNER_TEMP/sgd-fingerprint-audit.json"
 
       - name: Run pinned SGD train-only source audit
         run: |
