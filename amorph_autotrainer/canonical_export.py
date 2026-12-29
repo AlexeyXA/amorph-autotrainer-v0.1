@@ -251,6 +251,8 @@ def _clinc_rows(source: dict[str, Any], pin: dict[str, Any], raw: bytes) -> Iter
         payload = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise CanonicalExportError(f"Invalid CLINC JSON: {exc}") from exc
+    if not isinstance(payload, dict):
+        raise CanonicalExportError("CLINC data_full root must be a JSON object.")
     for partition in ("train", "oos_train"):
         rows = payload.get(partition)
         if not isinstance(rows, list):
@@ -295,20 +297,31 @@ def _slurp_rows(source: dict[str, Any], pin: dict[str, Any], raw: bytes) -> Iter
             item = json.loads(line)
         except json.JSONDecodeError as exc:
             raise CanonicalExportError(f"Invalid SLURP JSONL line {line_no}: {exc.msg}") from exc
+        if not isinstance(item, dict):
+            raise CanonicalExportError(f"SLURP JSONL line {line_no} must be an object.")
         slurp_id = item.get("slurp_id")
-        if slurp_id is None:
-            raise CanonicalExportError(f"SLURP row {line_no} has no slurp_id.")
+        if isinstance(slurp_id, bool) or not isinstance(slurp_id, (int, str)) or not str(slurp_id).strip():
+            raise CanonicalExportError(f"SLURP row {line_no} has an invalid slurp_id.")
+        sentence = item.get("sentence")
+        if not isinstance(sentence, str) or not sentence.strip():
+            raise CanonicalExportError(f"SLURP row {line_no} has an invalid sentence.")
+        scenario = item.get("scenario")
+        intent = item.get("intent")
+        if scenario is not None and not isinstance(scenario, str):
+            raise CanonicalExportError(f"SLURP row {line_no} has an invalid scenario.")
+        if intent is not None and not isinstance(intent, str):
+            raise CanonicalExportError(f"SLURP row {line_no} has an invalid intent.")
         row_id = str(slurp_id)
         if row_id in seen:
             raise CanonicalExportError(f"Duplicate SLURP slurp_id {row_id!r}.")
         seen.add(row_id)
         yield _row(
             source, pin, original_split="train",
-            domain=str(item.get("scenario") or ""),
-            intent=str(item.get("intent") or ""),
+            domain=scenario or "",
+            intent=intent or "",
             row_id=row_id, group_id=f"slurp_hwu_family:{row_id}",
             lineage_id="slurp_hwu_text_family",
-            text=item.get("sentence") or "",
+            text=sentence,
         )
 
 
@@ -323,6 +336,10 @@ def _hint3_rows(
     for index, item in enumerate(rows):
         if "sentence" not in item or "label" not in item:
             raise CanonicalExportError(f"HINT3 row {index} lacks sentence/label columns.")
+        if not isinstance(item.get("label"), str) or not item["label"].strip():
+            raise CanonicalExportError(f"HINT3 row {index} has an invalid label.")
+        if not isinstance(item.get("sentence"), str) or not item["sentence"].strip():
+            raise CanonicalExportError(f"HINT3 row {index} has an invalid sentence.")
         yield _row(
             source, pin, original_split="train", domain=bot,
             intent=item.get("label") or "",
@@ -352,13 +369,31 @@ def _sgd_rows(
         if not isinstance(turns, list):
             raise CanonicalExportError(f"SGD dialogue {dialogue_id} has no turns list.")
         for turn_index, turn in enumerate(turns):
-            if not isinstance(turn, dict) or str(turn.get("speaker", "")).upper() != "USER":
+            if not isinstance(turn, dict):
+                raise CanonicalExportError(
+                    f"Malformed SGD turn {turn_index} in dialogue {dialogue_id}."
+                )
+            speaker = turn.get("speaker")
+            if not isinstance(speaker, str) or not speaker:
+                raise CanonicalExportError(
+                    f"SGD turn {turn_index} in dialogue {dialogue_id} has no speaker."
+                )
+            if speaker.upper() != "USER":
                 continue
             utterance = turn.get("utterance")
+            frames = turn.get("frames", [])
+            if not isinstance(frames, list):
+                raise CanonicalExportError(
+                    f"SGD USER turn {turn_index} in dialogue {dialogue_id} has invalid frames."
+                )
+            if any(not isinstance(frame, dict) for frame in frames):
+                raise CanonicalExportError(
+                    f"SGD USER turn {turn_index} in dialogue {dialogue_id} contains a malformed frame."
+                )
             services = {
                 frame.get("service")
-                for frame in turn.get("frames", [])
-                if isinstance(frame, dict) and isinstance(frame.get("service"), str)
+                for frame in frames
+                if isinstance(frame.get("service"), str) and frame.get("service")
             }
             pairs = _sgd_turn_pairs(turn)
             if pairs:
@@ -396,6 +431,10 @@ def _taskmaster_rows(
             raise CanonicalExportError(f"Malformed Taskmaster-2 conversation {dialogue_index}.")
         conversation_id = conversation.get("conversation_id")
         instruction_id = conversation.get("instruction_id")
+        if instruction_id is not None and not isinstance(instruction_id, str):
+            raise CanonicalExportError(
+                f"Taskmaster-2 conversation {conversation_id} has an invalid instruction_id."
+            )
         utterances = conversation.get("utterances")
         if not isinstance(conversation_id, str) or not conversation_id.strip():
             raise CanonicalExportError(f"Taskmaster-2 conversation {dialogue_index} lacks conversation_id.")
@@ -404,8 +443,17 @@ def _taskmaster_rows(
         for turn_index, utterance in enumerate(utterances):
             if not isinstance(utterance, dict):
                 raise CanonicalExportError(f"Malformed Taskmaster-2 utterance in {conversation_id}.")
-            if str(utterance.get("speaker", "")).upper() != "USER":
+            speaker = utterance.get("speaker")
+            if not isinstance(speaker, str) or not speaker:
+                raise CanonicalExportError(
+                    f"Taskmaster-2 utterance in {conversation_id} has no speaker."
+                )
+            if speaker.upper() != "USER":
                 continue
+            if type(utterance.get("index", turn_index)) is not int:
+                raise CanonicalExportError(
+                    f"Taskmaster-2 utterance in {conversation_id} has an invalid index."
+                )
             yield _row(
                 source, pin, original_split="full", domain=domain,
                 intent=str(instruction_id or ""),
