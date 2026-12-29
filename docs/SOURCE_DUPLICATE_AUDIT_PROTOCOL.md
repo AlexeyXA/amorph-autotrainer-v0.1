@@ -6,6 +6,8 @@ Status: research utility only. It does not download data, ingest data into AMORP
 
 The multi-source OOS experiment must not treat a copied, repackaged or re-labelled utterance as an independent example. It must also keep dialogue/session groups intact when a new experiment split is assigned. The audit utility checks those constraints on a canonical JSONL export and verifies that every row points to a file and license entry pinned in \`data/manifests/oos_source_registry.v0.1.json\`.
 
+The source registry may also contain an explicitly marked metadata-only lineage record (currently Bavard, role `lineage_index_only_not_independent`) without a `files` array. The duplicate auditor skips that record when building raw-file pins: it cannot authorize a canonical row, and it is not treated as an independent export source. All other source records must have a valid `files` list; missing or malformed lists fail closed.
+
 ## Canonical JSONL contract
 
 One JSON object per utterance/turn. Required keys:
