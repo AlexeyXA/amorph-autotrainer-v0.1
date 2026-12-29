@@ -277,43 +277,43 @@
         {
           "path": "TM-2-2020/data/flights.json",
           "git_blob_sha": "21c0317c583f3533e517a4e500aea7979de9e513",
-          "raw_sha256": "0ae510f2fa714beadb8c36d463f1036f1c285b1dee8d766b42ef77ec1c077f2a",
+          "raw_sha256": "86b37b5ae25f530fd18ced78800d30c3b54f7b34bb208ecb51842718f04e760b",
           "size_bytes": 23029880
         },
         {
           "path": "TM-2-2020/data/food-ordering.json",
           "git_blob_sha": "1637d76fc83ad7bd20814f8c11b9462c77af1cfc",
-          "raw_sha256": "58a5d35ae201419cb350401f5773c606610e340f5ba60216ef8b0bbdd291793c",
+          "raw_sha256": "0a042e566a816a5d0abebe6f7e8cfd6abaa89729ffc42f433d327df7342b12f8",
           "size_bytes": 5376675
         },
         {
           "path": "TM-2-2020/data/hotels.json",
           "git_blob_sha": "5d68cd83f03a647b16b6c26dc298194b1532b99c",
-          "raw_sha256": "158d213e8a95fc678e4077532064a9504f6cb3988e745da5cc506714512cae9a",
+          "raw_sha256": "975b0242f1e37ea1ab94ccedd7e0d6ee5831599d5df1f16143e71110d6c6006a",
           "size_bytes": 22507266
         },
         {
           "path": "TM-2-2020/data/movies.json",
           "git_blob_sha": "4d0112272ce72d7b954f2a5a2a2b3d077513382c",
-          "raw_sha256": "8db15ff72f2f648ae062319180f98dc6bb14f44af85622867f6048f72dae3175",
+          "raw_sha256": "6f67c9a1f04abc111186e5bcfbe3050be01d0737fd6422901402715bc1f3dd0d",
           "size_bytes": 21189893
         },
         {
           "path": "TM-2-2020/data/music.json",
           "git_blob_sha": "0463a81fec65fe7a708384a1b0f8a29ed4530953",
-          "raw_sha256": "570f8afdb6b6e85c9810530e4ba3d31323263f662db1addf1ae95e4a14a466c9",
+          "raw_sha256": "e5db60d6576fa010bef87a70a8b371d293d48cde8524c1d3ed7c3022f079d95d",
           "size_bytes": 8981720
         },
         {
           "path": "TM-2-2020/data/restaurant-search.json",
           "git_blob_sha": "1a82c985f43d0e2390b1049e279352c6e523ce4c",
-          "raw_sha256": "41179059b2001ad8ddd4ce179f7a55193ae970b0264139dc6af29024076cfcc6",
+          "raw_sha256": "fb9735f89e7ebc7c877f976da4c30391af6a6277991b597c0755564657ff8f47",
           "size_bytes": 21472680
         },
         {
           "path": "TM-2-2020/data/sports.json",
           "git_blob_sha": "e61ae729224b24c3ab6c812473396a93c78d8c80",
-          "raw_sha256": "0673e48989df3b9d5e0784a96f5c4ab6627de353ab4baa07a63b830294efdbf9",
+          "raw_sha256": "8191531bfa5a8426b1508c396ab9886a19c7c620b443c436ec10d8d4708d0eac",
           "size_bytes": 19549440
         }
       ]
@@ -415,10 +415,17 @@
     ]
   },
   "hash_audit": {
-    "method": "SHA-256 computed over decoded raw bytes downloaded from exact pinned GitHub commit using base64 content API; verified implementation against published SHA-256 test vector for 'abc'.",
-    "files_completed": 16,
+    "method": "SHA-256 over decoded raw bytes fetched from each exact pinned GitHub commit via the Contents API (base64).",
+    "verification": {
+      "standard_vector_abc": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+      "clinc_data_full_expected": "36923c3705a59e08fe9c3883d8bc2dd966ef93e22cb78ac41171782a698d56e0",
+      "clinc_data_full_recomputed": "36923c3705a59e08fe9c3883d8bc2dd966ef93e22cb78ac41171782a698d56e0",
+      "both_pass": true
+    },
+    "files_with_raw_sha256": 16,
     "files_still_unhashed": [
       "massive|official S3 release archive"
-    ]
+    ],
+    "note": "An earlier intermediate hash pass was invalidated before this final update; current values come from the verified implementation and passed both validation vectors."
   }
 }
