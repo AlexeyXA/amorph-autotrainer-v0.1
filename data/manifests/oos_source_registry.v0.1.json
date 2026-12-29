@@ -554,6 +554,9 @@
       "Keep HINT3 original splits separate; 19 exact train/test text collisions mean its test split is not a clean independent holdout.",
       "Resolve duplicate Taskmaster conversation_id variants before counting or splitting; retain conversation_id as indivisible group.",
       "Repeated generic Taskmaster user turns are not automatically duplicate dialogues; split by dialogue/source group, not utterance row."
-    ]
+    ],
+    "report_markdown": "docs/OOS_MULTISOURCE_DUPLICATE_AUDIT_2026-12-29.md",
+    "machine_readable": "data/manifests/oos_duplicate_audit.v0.1.json",
+    "intent_inventory_annotated": true
   }
 }
