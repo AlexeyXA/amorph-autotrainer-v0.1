@@ -1,0 +1,124 @@
+name: SGD train-only source audit
+
+on:
+  push:
+    branches:
+      - research/oos-dedup-audit-20261229
+    paths:
+      - "amorph_autotrainer/sgd_audit.py"
+      - "scripts/audit_sgd_source.py"
+      - ".github/workflows/sgd-train-only-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sgd-train-only-audit-\${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout AMORPH branch
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch only pinned SGD train payload
+        shell: bash
+        run: |
+          set -euo pipefail
+          clone_pinned_sparse() {
+            local repo="$1"
+            local sha="$2"
+            local dest="$3"
+            shift 3
+            git clone --filter=blob:none --depth=1 --no-tags --no-checkout \
+              "https://github.com/\${repo}.git" "$dest"
+            git -C "$dest" fetch --filter=blob:none --depth=1 origin "$sha"
+            git -C "$dest" sparse-checkout init --no-cone
+            printf '%s\n' "$@" > "$dest/.git/info/sparse-checkout"
+            git -C "$dest" checkout --detach "$sha"
+          }
+
+          SGD_SHA="e852981ae34990f4358979625854259302feaa78"
+          CLINC_SHA="828f8093932c8fe6ca7936c3d2e52903b1c523de"
+          SLURP_SHA="8eb16545762be97ace75334109d73824217311f1"
+          HINT3_SHA="99965c892ea9a6801a87083d3861b0b04c91a4e7"
+
+          clone_pinned_sparse \
+            "google-research-datasets/dstc8-schema-guided-dialogue" "$SGD_SHA" \
+            "$RUNNER_TEMP/sgd" \
+            "/train/"
+
+          clone_pinned_sparse \
+            "clinc/oos-eval" "$CLINC_SHA" \
+            "$RUNNER_TEMP/clinc" \
+            "/data/data_full.json"
+
+          clone_pinned_sparse \
+            "pswietojanski/slurp" "$SLURP_SHA" \
+            "$RUNNER_TEMP/slurp" \
+            "/dataset/slurp/train.jsonl"
+
+          clone_pinned_sparse \
+            "hellohaptik/HINT3" "$HINT3_SHA" \
+            "$RUNNER_TEMP/hint3" \
+            "/dataset/v1/train/curekart_train.csv" \
+            "/dataset/v1/train/powerplay11_train.csv" \
+            "/dataset/v1/train/sofmattress_train.csv"
+
+          echo "SGD checked-out files:"
+          find "$RUNNER_TEMP/sgd/train" -maxdepth 1 -type f -printf '%f %s bytes\n' | sort
+          echo "SGD train bytes:"
+          du -sb "$RUNNER_TEMP/sgd/train"
+
+          if find "$RUNNER_TEMP/sgd" -maxdepth 2 -type f \( -path '*/dev/*' -o -path '*/test/*' \) | grep -q .; then
+            echo "Unexpected SGD dev/test payload checked out"
+            exit 1
+          fi
+
+      - name: Run pinned train-only audit
+        run: |
+          python scripts/audit_sgd_source.py \
+            --manifest data/manifests/oos_source_registry.v0.1.json \
+            --source-root "$RUNNER_TEMP/sgd" \
+            --clinc-full "$RUNNER_TEMP/clinc/data/data_full.json" \
+            --slurp-train "$RUNNER_TEMP/slurp/dataset/slurp/train.jsonl" \
+            --hint3-train-dir "$RUNNER_TEMP/hint3/dataset/v1/train" \
+            --report "$RUNNER_TEMP/sgd_train_exact_audit.json"
+
+      - name: Validate report contains no raw utterances
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("\${{ runner.temp }}/sgd_train_exact_audit.json")
+          report = json.loads(path.read_text(encoding="utf-8"))
+          assert report["source"]["dialogue_files"] == 127
+          assert report["counts"]["dialogues_total"] > 0
+          assert report["integrity"]["dialogue_files_verified"] == 127
+          assert report["split_policy"]["official_dev_test_payloads_read"] is False
+          assert report["source"]["raw_utterances_stored_in_report"] is False
+          print(json.dumps({
+              "dialogues": report["counts"]["dialogues_total"],
+              "user_turns": report["counts"]["user_turns_total"],
+              "dialogue_files_verified": report["integrity"]["dialogue_files_verified"],
+              "raw_utterances_stored": False,
+              "train_only": True
+          }, indent=2))
+          PY
+
+      - name: Upload hash-and-count report only
+        uses: actions/upload-artifact@v4
+        with:
+          name: sgd-train-only-audit-\${{ github.sha }}
+          path: \${{ runner.temp }}/sgd_train_exact_audit.json
+          if-no-files-found: error
+          retention-days: 14
