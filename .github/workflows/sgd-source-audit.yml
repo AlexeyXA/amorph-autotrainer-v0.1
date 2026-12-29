@@ -2,15 +2,6 @@ name: Pinned SGD train-only source audit
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - research/oos-dedup-audit-20261229
-    paths:
-      - "amorph_autotrainer/pinned_source_download.py"
-      - "amorph_autotrainer/sgd_audit.py"
-      - "scripts/audit_sgd_train_only.py"
-      - "data/manifests/oos_source_registry.v0.1.json"
-      - ".github/workflows/sgd-source-audit.yml"
   pull_request:
     branches:
       - research/oos-source-registry-20261229
