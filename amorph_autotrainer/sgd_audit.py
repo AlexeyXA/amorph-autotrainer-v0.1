@@ -68,15 +68,19 @@ def _load_manifest_sgd_files(manifest_path: Path) -> tuple[dict[str, Any], dict[
     for item in dialogue_files:
         if not re.fullmatch(r"[0-9a-f]{40}", str(item.get("git_blob_sha", ""))):
             raise SGDAuditError(f"Missing/invalid Git blob SHA for {item['path']}.")
-        if not isinstance(item.get("size_bytes"), int) or item["size_bytes"] < 0:
+        if not re.fullmatch(r"[0-9a-f]{64}", str(item.get("raw_sha256", ""))):
+            raise SGDAuditError(f"Missing/invalid raw SHA-256 for {item['path']}.")
+        if type(item.get("size_bytes")) is not int or item["size_bytes"] <= 0:
             raise SGDAuditError(f"Missing/invalid size_bytes for {item['path']}.")
     schema = next((item for item in files if item.get("path") == "train/schema.json"), None)
     if schema is None:
         raise SGDAuditError("Manifest is missing train/schema.json pin.")
     if not re.fullmatch(r"[0-9a-f]{40}", str(schema.get("git_blob_sha", ""))):
         raise SGDAuditError("Manifest train/schema.json Git blob SHA is invalid.")
-    if not isinstance(schema.get("size_bytes"), int):
-        raise SGDAuditError("Manifest train/schema.json size_bytes is missing.")
+    if not re.fullmatch(r"[0-9a-f]{64}", str(schema.get("raw_sha256", ""))):
+        raise SGDAuditError("Manifest train/schema.json raw SHA-256 is missing/invalid.")
+    if type(schema.get("size_bytes")) is not int or schema["size_bytes"] <= 0:
+        raise SGDAuditError("Manifest train/schema.json size_bytes is missing/invalid.")
     return manifest, source, [schema, *dialogue_files]
 
 
@@ -332,7 +336,9 @@ def audit_sgd_train(
             )
         digest = _sha256(raw)
         recorded_digest = pin.get("raw_sha256") or pin.get("sha256")
-        if recorded_digest and recorded_digest != digest:
+        if not isinstance(recorded_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", recorded_digest):
+            raise SGDAuditError(f"Missing/invalid raw SHA-256 pin for {relative}.")
+        if recorded_digest != digest:
             raise SGDAuditError(
                 f"Raw SHA-256 mismatch for {relative}: expected {recorded_digest}, got {digest}."
             )
