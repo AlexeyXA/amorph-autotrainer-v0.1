@@ -44,7 +44,10 @@ def _load_hash_set(datasets: dict[str, Any], key: str) -> set[str]:
     return set(values)
 
 
-def audit_fingerprint_manifest(manifest_path: str | Path) -> dict[str, Any]:
+def audit_fingerprint_manifest(
+    manifest_path: str | Path,
+    source_registry_path: str | Path | None = None,
+) -> dict[str, Any]:
     """Validate a hash-only cross-source manifest and calculate exact set overlaps.
 
     The report intentionally excludes individual fingerprints. It contains only
@@ -89,6 +92,56 @@ def audit_fingerprint_manifest(manifest_path: str | Path) -> dict[str, Any]:
         raise FingerprintAuditError(
             "SGD train dialogue paths must be ordered and contiguous from 001 through 127."
         )
+
+    registry_audit: dict[str, Any] | None = None
+    if source_registry_path is not None:
+        try:
+            registry = json.loads(
+                Path(source_registry_path).read_text(encoding="utf-8")
+            )
+        except (OSError, json.JSONDecodeError) as exc:
+            raise FingerprintAuditError(f"Cannot read source registry: {exc}") from exc
+        if not isinstance(registry, dict) or not isinstance(registry.get("source_records"), list):
+            raise FingerprintAuditError("Source registry must contain a source_records list.")
+        sgd_records = [
+            item for item in registry["source_records"]
+            if isinstance(item, dict) and item.get("id") == "sgd"
+        ]
+        if len(sgd_records) != 1:
+            raise FingerprintAuditError(
+                f"Expected exactly one SGD source record, found {len(sgd_records)}."
+            )
+        sgd_record = sgd_records[0]
+        if sgd_record.get("commit") != sgd_commit:
+            raise FingerprintAuditError("SGD commit differs between the two manifests.")
+        if sgd_record.get("train_dialogue_tree_sha") != train_tree:
+            raise FingerprintAuditError("SGD train dialogue tree SHA differs between the two manifests.")
+        registry_files = sgd_record.get("files")
+        if not isinstance(registry_files, list):
+            raise FingerprintAuditError("Source registry SGD files must be a list.")
+        registry_dialogues = {
+            item.get("path"): item for item in registry_files
+            if isinstance(item, dict) and isinstance(item.get("path"), str)
+            and _DIALOGUE_PATH.fullmatch(item["path"])
+        }
+        if set(registry_dialogues) != set(paths):
+            raise FingerprintAuditError(
+                "SGD dialogue shard file set differs between fingerprint manifest and source registry."
+            )
+        for item in train_files:
+            registered = registry_dialogues[item["path"]]
+            registered_blob = registered.get("git_blob_sha") or registered.get("blob_sha") or registered.get("blob")
+            registered_size = registered.get("size_bytes", registered.get("size"))
+            if registered_blob != item["git_blob_sha"] or registered_size != item["size_bytes"]:
+                raise FingerprintAuditError(
+                    f"SGD pin mismatch between manifests for {item['path']}."
+                )
+        registry_audit = {
+            "cross_checked": True,
+            "sgd_dialogue_shards_matched": len(paths),
+            "sgd_commit_matched": True,
+            "sgd_train_tree_sha_matched": True,
+        }
 
     schema = manifest.get("schema")
     if not isinstance(schema, dict):
@@ -145,6 +198,7 @@ def audit_fingerprint_manifest(manifest_path: str | Path) -> dict[str, Any]:
     return {
         "schema_version": "1.0",
         "audit_status": "complete",
+        "source_registry_cross_check": registry_audit,
         "source_revision": {
             "sgd_commit": sgd_commit,
             "sgd_train_tree_sha": train_tree,
@@ -176,10 +230,15 @@ def main(argv: list[str] | None = None) -> int:
         default="data/manifests/sgd_train_comparison_hashes.v0.1.json",
         help="Hash-only source fingerprint manifest.",
     )
+    parser.add_argument(
+        "--source-registry",
+        default="data/manifests/oos_source_registry.v0.1.json",
+        help="Authoritative pinned source registry used to cross-check SGD shard pins.",
+    )
     parser.add_argument("--report", help="Optional JSON report path.")
     args = parser.parse_args(argv)
     try:
-        report = audit_fingerprint_manifest(args.manifest)
+        report = audit_fingerprint_manifest(args.manifest, args.source_registry)
     except FingerprintAuditError as exc:
         print(json.dumps({"audit_status": "invalid_input", "error": str(exc)}, indent=2))
         return 2
