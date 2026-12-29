@@ -341,5 +341,20 @@
     "transformation_id"
   ],
   "mapping_review": "Two independent reviewers required. All initial mappings remain provisional; Grok review is pending.",
-  "frozen_clinc_holdout_reuse_prohibited": true
+  "frozen_clinc_holdout_reuse_prohibited": true,
+  "intent_inventory": {
+    "path": "data/manifests/oos_source_intent_inventory.v0.1.csv",
+    "rows": 384,
+    "states": {
+      "PROVISIONAL_IN_SCOPE_MATCH": 140,
+      "PROVISIONAL_OOS_CANDIDATE": 51,
+      "UNMAPPED_REQUIRES_REVIEW": 193
+    },
+    "independent_review": {
+      "gpt": "initial provisional",
+      "grok": "pending",
+      "adjudication": "not_started"
+    },
+    "note": "Counts describe inventory rows, not independent utterances or confirmed OOS labels."
+  }
 }
