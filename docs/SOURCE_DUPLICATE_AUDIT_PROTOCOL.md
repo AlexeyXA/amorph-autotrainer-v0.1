@@ -39,6 +39,19 @@ The audit fails closed on two additional boundary mistakes:
 
 These rules preserve the original source partition and parent-dialogue boundary. They do not decide whether a source's dev or test partition is legally or scientifically eligible as a new confirmatory cohort; that source-specific decision must be pre-registered.
 
+## Authorization and CLI exit codes
+
+The audit separately reads `ingestion_authorized` from the source manifest. Unless it is explicitly `true`, the report includes `source_manifest_ingestion_not_authorized` and the gate remains `BLOCKED`. A successful exact-duplicate/group-isolation audit is not permission to ingest or train.
+
+A non-empty `experiment_split` must use a recognized value: `train`, `training`, `fit`, `validation`, `valid`, `dev`, `devel`, `acceptance_gate`, `gate`, `confirmatory`, `holdout`, `reserved`, `source_test`, `official_test`, `test`, or `internal_test`. An unknown spelling is invalid input and fails closed.
+
+CLI exit codes:
+- `0`: audit completed and `gate_status == PASS`.
+- `2`: invalid, malformed or unpinned input.
+- `3`: audit completed, but `gate_status == BLOCKED`.
+
+The JSON report is still emitted for exit code 3 so blockers can be inspected. Automation must not treat a completed audit as a passing gate.
+
 ## What is checked
 
 1. Every row must match an exact source ID, repository, commit, file path, raw SHA-256 and license statement in the pinned manifest. Unhashed files are rejected.
