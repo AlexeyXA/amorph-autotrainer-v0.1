@@ -440,7 +440,7 @@ def main(argv: list[str] | None = None) -> int:
         report_path.parent.mkdir(parents=True, exist_ok=True)
         report_path.write_text(rendered, encoding="utf-8")
     print(rendered, end="")
-    return 0
+    return 0 if report["gate_status"] == "PASS" else 3
 
 
 if __name__ == "__main__":
