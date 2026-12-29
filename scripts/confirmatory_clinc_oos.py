@@ -558,11 +558,14 @@ def load_model_predictions(
         "classes": tfidf_classes.astype(str),
     }
 
+    output["_errors"] = {}
     if "e5" in strategies:
-        e5_dir = run_dir / "candidates" / "e5"
-        model_path = e5_dir / "classifier.joblib"
-        metadata_path = e5_dir / "strategy.json"
-        if model_path.is_file() and metadata_path.is_file():
+        try:
+            e5_dir = run_dir / "candidates" / "e5"
+            model_path = e5_dir / "classifier.joblib"
+            metadata_path = e5_dir / "strategy.json"
+            if not model_path.is_file() or not metadata_path.is_file():
+                raise RuntimeError("E5 classifier or strategy metadata is missing")
             metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
             model_id = metadata.get("model_id") or E5Candidate.model_id
             model_revision = metadata.get("model_revision") or E5Candidate.default_model_revision
@@ -582,6 +585,11 @@ def load_model_predictions(
                 "model_id": model_id,
                 "model_revision": model_revision,
             }
+        except Exception as exc:
+            # Preserve the already completed TF-IDF confirmatory evaluation.
+            # Missing/failed E5 still makes D INCONCLUSIVE; it is not silently
+            # treated as a completed comparison or as evidence against E5 quality.
+            output["_errors"]["e5"] = f"{type(exc).__name__}: {exc}"
     return output
 
 
@@ -748,7 +756,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             strategies=["tfidf", "e5"],
             texts=texts,
         )
-        fit_support = Counter(row["label"] for row in fit_rows)
+        confirmatory_evaluation_errors = predictions.pop("_errors", {})
         model_metrics: dict[str, dict[str, Any]] = {}
         for strategy, evaluated in predictions.items():
             model_metrics[strategy] = evaluate_model(
@@ -816,6 +824,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                 "report_path": str(internal_report_path) if internal_report_path else None,
             },
             "confirmatory_metrics_by_strategy": model_metrics,
+            "confirmatory_evaluation_errors": confirmatory_evaluation_errors,
             "D_verdict": verdict,
             "full_path_business_requirements_passed": (
                 True if verdict["verdict"] == "PASS"
