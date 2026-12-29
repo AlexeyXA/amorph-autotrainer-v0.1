@@ -1,0 +1,497 @@
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import json
+import re
+import unicodedata
+from collections import Counter, defaultdict
+from pathlib import Path
+from typing import Any, Iterable
+
+
+_DIALOGUE_PATH = re.compile(r"^train/dialogues_\d+\.json$")
+_SERVICE_SUFFIX = re.compile(r"^(?P<domain>.+)_\d+$")
+
+
+class SGDAuditError(ValueError):
+    """Raised when pinned SGD files or optional comparison sources are invalid."""
+
+
+def normalize_sgd_text(value: str) -> str:
+    """NFKC + lowercase + whitespace collapse + trim; punctuation is retained."""
+    return re.sub(r"\s+", " ", unicodedata.normalize("NFKC", value).lower()).strip()
+
+
+def _sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _git_blob_sha(data: bytes) -> str:
+    header = b"blob " + str(len(data)).encode("ascii") + b"\0"
+    return hashlib.sha1(header + data).hexdigest()
+
+
+def _text_hash(value: str) -> str:
+    return _sha256(normalize_sgd_text(value).encode("utf-8"))
+
+
+def _load_manifest_sgd_files(manifest_path: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise SGDAuditError(f"Cannot read source manifest: {exc}") from exc
+
+    records = manifest.get("source_records")
+    if not isinstance(records, list):
+        raise SGDAuditError("Manifest must contain source_records.")
+    source = next((item for item in records if item.get("id") == "sgd"), None)
+    if source is None:
+        raise SGDAuditError("Manifest has no source record with id='sgd'.")
+    files = source.get("files")
+    if not isinstance(files, list):
+        raise SGDAuditError("SGD manifest record must contain files.")
+
+    dialogue_files = [
+        item for item in files
+        if isinstance(item, dict) and isinstance(item.get("path"), str)
+        and _DIALOGUE_PATH.fullmatch(item["path"])
+    ]
+    dialogue_files.sort(key=lambda item: item["path"])
+    if not dialogue_files:
+        raise SGDAuditError("Manifest contains no pinned train/dialogues_*.json files.")
+
+    paths = [item["path"] for item in dialogue_files]
+    if len(paths) != len(set(paths)):
+        raise SGDAuditError("Manifest contains duplicate SGD dialogue paths.")
+    for item in dialogue_files:
+        if not re.fullmatch(r"[0-9a-f]{40}", str(item.get("git_blob_sha", ""))):
+            raise SGDAuditError(f"Missing/invalid Git blob SHA for {item['path']}.")
+        if not isinstance(item.get("size_bytes"), int) or item["size_bytes"] < 0:
+            raise SGDAuditError(f"Missing/invalid size_bytes for {item['path']}.")
+    schema = next((item for item in files if item.get("path") == "train/schema.json"), None)
+    if schema is None:
+        raise SGDAuditError("Manifest is missing train/schema.json pin.")
+    if not re.fullmatch(r"[0-9a-f]{40}", str(schema.get("git_blob_sha", ""))):
+        raise SGDAuditError("Manifest train/schema.json Git blob SHA is invalid.")
+    if not isinstance(schema.get("size_bytes"), int):
+        raise SGDAuditError("Manifest train/schema.json size_bytes is missing.")
+    return source, [schema, *dialogue_files]
+
+
+def _load_jsonl_texts(path: Path, field: str) -> set[str]:
+    texts: set[str] = set()
+    try:
+        with path.open("r", encoding="utf-8") as handle:
+            for line_number, line in enumerate(handle, 1):
+                if not line.strip():
+                    continue
+                try:
+                    record = json.loads(line)
+                except json.JSONDecodeError as exc:
+                    raise SGDAuditError(
+                        f"Invalid JSONL in {path} line {line_number}: {exc.msg}"
+                    ) from exc
+                value = record.get(field)
+                if isinstance(value, str) and normalize_sgd_text(value):
+                    texts.add(_text_hash(value))
+    except OSError as exc:
+        raise SGDAuditError(f"Cannot read {path}: {exc}") from exc
+    return texts
+
+
+def _load_clinc_sets(path: Path) -> dict[str, set[str]]:
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise SGDAuditError(f"Cannot read CLINC file {path}: {exc}") from exc
+
+    def hashes(rows: Any, key: str) -> set[str]:
+        if not isinstance(rows, list):
+            raise SGDAuditError(f"CLINC {key} must be a list.")
+        output: set[str] = set()
+        for row in rows:
+            text: Any = row[0] if isinstance(row, (list, tuple)) and row else None
+            if isinstance(row, dict):
+                text = row.get("text") or row.get("utterance")
+            if isinstance(text, str) and normalize_sgd_text(text):
+                output.add(_text_hash(text))
+        return output
+
+    return {
+        "clinc_in_scope_train": hashes(payload.get("train"), "train"),
+        "clinc_oos_train": hashes(payload.get("oos_train"), "oos_train"),
+    }
+
+
+def _load_hint3_train(directory: Path) -> set[str]:
+    files = sorted(directory.glob("*_train.csv"))
+    if not files:
+        raise SGDAuditError(f"No *_train.csv files found in HINT3 directory {directory}.")
+    output: set[str] = set()
+    for path in files:
+        try:
+            with path.open("r", encoding="utf-8-sig", newline="") as handle:
+                reader = csv.DictReader(handle)
+                if not reader.fieldnames or "sentence" not in reader.fieldnames:
+                    raise SGDAuditError(f"HINT3 file has no sentence column: {path}")
+                for row in reader:
+                    value = row.get("sentence")
+                    if isinstance(value, str) and normalize_sgd_text(value):
+                        output.add(_text_hash(value))
+        except OSError as exc:
+            raise SGDAuditError(f"Cannot read HINT3 file {path}: {exc}") from exc
+    return output
+
+
+def _service_domain(service: str) -> str:
+    match = _SERVICE_SUFFIX.fullmatch(service)
+    return match.group("domain") if match else service
+
+
+def _turn_intents(turn: dict[str, Any]) -> list[tuple[str, str]]:
+    """Return (service, intent) pairs explicitly marked by INFORM_INTENT."""
+    pairs: set[tuple[str, str]] = set()
+    for frame in turn.get("frames", []):
+        if not isinstance(frame, dict):
+            continue
+        service = frame.get("service")
+        if not isinstance(service, str) or not service:
+            continue
+        for action in frame.get("actions", []):
+            if not isinstance(action, dict) or action.get("act") != "INFORM_INTENT":
+                continue
+            values = action.get("canonical_values") or action.get("values") or []
+            if isinstance(values, str):
+                values = [values]
+            for value in values:
+                if isinstance(value, str) and value and value != "NONE":
+                    pairs.add((service, value))
+    return sorted(pairs)
+
+
+def audit_sgd_train(
+    manifest_path: str | Path,
+    source_root: str | Path,
+    *,
+    clinc_full_path: str | Path | None = None,
+    slurp_train_path: str | Path | None = None,
+    hint3_train_dir: str | Path | None = None,
+) -> dict[str, Any]:
+    """Read-only SGD train audit; no raw utterances are written to the report.
+
+    The upstream train split is the only SGD partition read. Each dialogue_id is
+    kept as the indivisible parent group. System turns are ignored for text
+    overlap comparisons; user turns are normalized and hashed.
+    """
+    source, pinned_files = _load_manifest_sgd_files(Path(manifest_path))
+    root = Path(source_root)
+    source_sets: dict[str, set[str]] = {}
+    if clinc_full_path is not None:
+        source_sets.update(_load_clinc_sets(Path(clinc_full_path)))
+    if slurp_train_path is not None:
+        source_sets["slurp_train"] = _load_jsonl_texts(Path(slurp_train_path), "sentence")
+    if hint3_train_dir is not None:
+        source_sets["hint3_train"] = _load_hint3_train(Path(hint3_train_dir))
+
+    file_hashes: list[dict[str, Any]] = []
+    schema: list[dict[str, Any]] | None = None
+    dialogue_paths = [item for item in pinned_files if _DIALOGUE_PATH.fullmatch(item["path"])]
+    seen_dialogue_ids: Counter[str] = Counter()
+    user_text_counts: Counter[str] = Counter()
+    text_dialogues: dict[str, set[str]] = defaultdict(set)
+    text_dialogue_counts: dict[str, Counter[str]] = defaultdict(Counter)
+    text_services: dict[str, set[str]] = defaultdict(set)
+    service_dialogue_counts: Counter[str] = Counter()
+    service_intent_pairs: set[tuple[str, str]] = set()
+    intent_dialogue_counts: Counter[tuple[str, str]] = Counter()
+    domain_intent_pairs: set[tuple[str, str]] = set()
+    dialogue_services: dict[str, set[str]] = {}
+    duplicate_dialogue_locations: dict[str, list[str]] = defaultdict(list)
+
+    total_dialogues = 0
+    total_user_turns = 0
+    empty_user_turns = 0
+    multi_service_dialogues = 0
+    no_service_dialogues = 0
+
+    overlap_buckets: dict[str, dict[str, Any]] = {
+        name: {
+            "rows": 0, "text_hashes": set(), "dialogue_ids": set(),
+            "generic_phrase_rows": 0, "non_generic_phrase_rows": 0,
+            "by_service": Counter(), "examples": [],
+        }
+        for name in source_sets
+    }
+
+    for pin in pinned_files:
+        relative = pin["path"]
+        path = root / relative
+        try:
+            raw = path.read_bytes()
+        except OSError as exc:
+            raise SGDAuditError(f"Cannot read pinned SGD file {path}: {exc}") from exc
+        size = len(raw)
+        if size != pin["size_bytes"]:
+            raise SGDAuditError(
+                f"Byte-size mismatch for {relative}: expected {pin['size_bytes']}, got {size}."
+            )
+        actual_blob = _git_blob_sha(raw)
+        if actual_blob != pin["git_blob_sha"]:
+            raise SGDAuditError(
+                f"Git blob SHA mismatch for {relative}: expected {pin['git_blob_sha']}, got {actual_blob}."
+            )
+        digest = _sha256(raw)
+        recorded_digest = pin.get("raw_sha256") or pin.get("sha256")
+        if recorded_digest and recorded_digest != digest:
+            raise SGDAuditError(
+                f"Raw SHA-256 mismatch for {relative}: expected {recorded_digest}, got {digest}."
+            )
+        file_hashes.append({
+            "path": relative,
+            "git_blob_sha": actual_blob,
+            "size_bytes": size,
+            "raw_sha256": digest,
+        })
+
+        if relative == "train/schema.json":
+            try:
+                schema = json.loads(raw.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise SGDAuditError(f"Invalid train/schema.json: {exc}") from exc
+            continue
+
+        try:
+            dialogues = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise SGDAuditError(f"Invalid JSON in {relative}: {exc}") from exc
+        if not isinstance(dialogues, list):
+            raise SGDAuditError(f"{relative} root must be a JSON array.")
+
+        for local_index, dialogue in enumerate(dialogues):
+            if not isinstance(dialogue, dict):
+                raise SGDAuditError(f"{relative} record {local_index} is not an object.")
+            dialogue_id = dialogue.get("dialogue_id")
+            if not isinstance(dialogue_id, str) or not dialogue_id.strip():
+                raise SGDAuditError(f"{relative} record {local_index} has no dialogue_id.")
+            seen_dialogue_ids[dialogue_id] += 1
+            duplicate_dialogue_locations[dialogue_id].append(
+                f"{relative}#{local_index}"
+            )
+            total_dialogues += 1
+
+            services = {
+                value for value in dialogue.get("services", [])
+                if isinstance(value, str) and value
+            }
+            dialogue_services.setdefault(dialogue_id, set()).update(services)
+            if not services:
+                no_service_dialogues += 1
+            if len(services) > 1:
+                multi_service_dialogues += 1
+            for service in services:
+                service_dialogue_counts[service] += 1
+
+            for turn_index, turn in enumerate(dialogue.get("turns", [])):
+                if not isinstance(turn, dict) or turn.get("speaker") != "USER":
+                    continue
+                utterance = turn.get("utterance")
+                if not isinstance(utterance, str):
+                    continue
+                normalized = normalize_sgd_text(utterance)
+                if not normalized:
+                    empty_user_turns += 1
+                    continue
+                total_user_turns += 1
+                digest_text = _sha256(normalized.encode("utf-8"))
+                user_text_counts[digest_text] += 1
+                text_dialogues[digest_text].add(dialogue_id)
+
+                turn_pairs = _turn_intents(turn)
+                turn_services = {service for service, _ in turn_pairs}
+                if not turn_services:
+                    turn_services = set(services)
+                for service in turn_services:
+                    text_services[digest_text].add(service)
+                for pair in turn_pairs:
+                    service_intent_pairs.add(pair)
+                    intent_dialogue_counts[pair] += 1
+                    domain_intent_pairs.add((_service_domain(pair[0]), pair[1]))
+
+                generic = len(normalized) <= 20 and len(normalized.split()) <= 3
+                for source_name, source_hashes in source_sets.items():
+                    if digest_text not in source_hashes:
+                        continue
+                    bucket = overlap_buckets[source_name]
+                    bucket["rows"] += 1
+                    bucket["text_hashes"].add(digest_text)
+                    bucket["dialogue_ids"].add(dialogue_id)
+                    if generic:
+                        bucket["generic_phrase_rows"] += 1
+                    else:
+                        bucket["non_generic_phrase_rows"] += 1
+                    for service in turn_services:
+                        bucket["by_service"][service] += 1
+                    if len(bucket["examples"]) < 20:
+                        bucket["examples"].append({
+                            "normalized_text_sha256": digest_text,
+                            "dialogue_id": dialogue_id,
+                            "turn_index": turn_index,
+                            "services": sorted(turn_services),
+                            "intents": sorted({intent for _, intent in turn_pairs}),
+                            "generic_phrase_heuristic": generic,
+                        })
+
+    if schema is None:
+        raise SGDAuditError("Pinned train/schema.json was not processed.")
+    unique_ids = len(seen_dialogue_ids)
+    duplicate_ids = {
+        dialogue_id: locations
+        for dialogue_id, locations in duplicate_dialogue_locations.items()
+        if seen_dialogue_ids[dialogue_id] > 1
+    }
+    duplicate_text_groups = {
+        digest: count for digest, count in user_text_counts.items() if count > 1
+    }
+    within_dialogue_repeat_rows = sum(
+        max(0, count - 1)
+        for digest, count in user_text_counts.items()
+        for count in text_dialogue_counts[digest].values()
+    )
+    cross_dialogue_groups = sum(
+        len(dialogues) > 1 for dialogues in text_dialogues.values()
+    )
+    cross_dialogue_excess_dialogues = sum(
+        max(0, len(dialogues) - 1) for dialogues in text_dialogues.values()
+    )
+
+    schema_services = {
+        item.get("service_name") for item in schema
+        if isinstance(item, dict) and isinstance(item.get("service_name"), str)
+    }
+    schema_domains = {_service_domain(item) for item in schema_services}
+    schema_intents = {
+        (item.get("service_name"), intent.get("name"))
+        for item in schema if isinstance(item, dict)
+        for intent in item.get("intents", [])
+        if isinstance(intent, dict) and isinstance(intent.get("name"), str)
+    }
+    schema_domain_intents = {
+        (_service_domain(service), intent) for service, intent in schema_intents
+    }
+
+    rendered_overlaps: dict[str, Any] = {}
+    for name, bucket in overlap_buckets.items():
+        rendered_overlaps[name] = {
+            "matching_user_turn_rows": bucket["rows"],
+            "unique_matching_normalized_texts": len(bucket["text_hashes"]),
+            "affected_dialogue_ids": len(bucket["dialogue_ids"]),
+            "generic_phrase_rows": bucket["generic_phrase_rows"],
+            "non_generic_phrase_rows": bucket["non_generic_phrase_rows"],
+            "by_service_rows": dict(sorted(bucket["by_service"].items())),
+            "example_refs_without_text": bucket["examples"],
+        }
+
+    return {
+        "schema_version": "1.0",
+        "audit_status": "complete",
+        "source": {
+            "id": "sgd",
+            "repository": source.get("repo"),
+            "commit": source.get("commit"),
+            "license": source.get("license"),
+            "original_partition": "train",
+            "dialogue_files": len(dialogue_paths),
+            "pinned_files_including_schema": len(file_hashes),
+            "dialogue_tree_sha": source.get("train_dialogue_tree_sha"),
+            "raw_utterances_stored_in_report": False,
+        },
+        "file_hashes": file_hashes,
+        "counts": {
+            "dialogues_total": total_dialogues,
+            "dialogue_ids_unique": unique_ids,
+            "duplicate_dialogue_ids": len(duplicate_ids),
+            "duplicate_dialogue_id_preview": {
+                key: value[:10] for key, value in list(sorted(duplicate_ids.items()))[:50]
+            },
+            "user_turns_total": total_user_turns,
+            "empty_user_turns": empty_user_turns,
+            "unique_normalized_user_texts": len(user_text_counts),
+            "duplicate_text_groups": len(duplicate_text_groups),
+            "duplicate_user_turn_excess_rows": sum(
+                count - 1 for count in duplicate_text_groups.values()
+            ),
+            "cross_dialogue_duplicate_text_groups": cross_dialogue_groups,
+            "cross_dialogue_excess_dialogues": cross_dialogue_excess_dialogues,
+            "within_dialogue_repeat_rows": within_dialogue_repeat_rows,
+            "multi_service_dialogues": multi_service_dialogues,
+            "dialogues_without_services": no_service_dialogues,
+            "services_observed": len(service_dialogue_counts),
+            "domains_observed": len({_service_domain(service) for service in service_dialogue_counts}),
+            "service_intent_pairs_observed": len(service_intent_pairs),
+            "domain_intent_pairs_observed": len(domain_intent_pairs),
+            "schema_services": len(schema_services),
+            "schema_domains": len(schema_domains),
+            "schema_service_intent_pairs": len(schema_intents),
+            "schema_domain_intent_pairs": len(schema_domain_intents),
+        },
+        "service_dialogue_counts": dict(sorted(service_dialogue_counts.items())),
+        "service_intent_dialogue_counts": {
+            f"{service}::{intent}": count
+            for (service, intent), count in sorted(intent_dialogue_counts.items())
+        },
+        "cross_source_exact_matches": rendered_overlaps if source_sets else {
+            "status": "not_run",
+            "reason": "Pass pinned CLINC, SLURP and HINT3 train paths to enable cross-source comparison.",
+        },
+        "normalization": {
+            "method": "Unicode NFKC + lowercase + whitespace collapse + trim",
+            "punctuation": "retained",
+            "generic_phrase_heuristic": "normalized length <= 20 characters and <= 3 whitespace-delimited tokens",
+            "similarity_methods": "exact normalized text only; no fuzzy, semantic, translation, embedding or paraphrase matching",
+        },
+        "split_policy": {
+            "source_partition_used": "train",
+            "parent_group": "dialogue_id",
+            "official_dev_test_payloads_read": False,
+            "user_turns_only_for_cross_source_text_comparison": True,
+        },
+        "no_training_ingestion_or_split_assignment": True,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Read-only exact-text and dialogue-group audit of pinned SGD train payloads."
+    )
+    parser.add_argument("--manifest", required=True, help="Pinned source registry JSON.")
+    parser.add_argument("--source-root", required=True, help="Root containing train/dialogues_*.json.")
+    parser.add_argument("--clinc-full", help="Optional pinned CLINC data_full.json.")
+    parser.add_argument("--slurp-train", help="Optional pinned SLURP train.jsonl.")
+    parser.add_argument("--hint3-train-dir", help="Optional directory containing HINT3 *_train.csv files.")
+    parser.add_argument("--report", help="Optional output JSON path.")
+    args = parser.parse_args(argv)
+    try:
+        report = audit_sgd_train(
+            args.manifest,
+            args.source_root,
+            clinc_full_path=args.clinc_full,
+            slurp_train_path=args.slurp_train,
+            hint3_train_dir=args.hint3_train_dir,
+        )
+    except SGDAuditError as exc:
+        print(json.dumps({"audit_status": "invalid_input", "error": str(exc)}, indent=2))
+        return 2
+
+    rendered = json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+    if args.report:
+        target = Path(args.report)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(rendered, encoding="utf-8")
+    print(rendered, end="")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
