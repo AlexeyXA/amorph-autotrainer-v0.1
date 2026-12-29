@@ -62,6 +62,24 @@ The JSON report is still emitted for exit code 3 so blockers can be inspected. A
 6. A lineage/group identity appearing in more than one experiment split is flagged as group leakage.
 7. Reports contain SHA-256 keys and bounded provenance samples, never raw utterance text.
 
+## Canonical exporter and duplicate-audit adversarial checks
+
+The canonical SGD exporter now parses the pinned \`train/schema.json\` into an explicit service and service-intent inventory before reading the dialogue shards. It rejects malformed schema entries, duplicate service/intent definitions, any dialogue service absent from the schema, any frame service absent from the schema or the parent dialogue's declared service list, and any \`INFORM_INTENT\` pair absent from that service's schema. It also tracks all train-shard \`dialogue_id\` values globally and rejects duplicates across shard boundaries.
+
+The duplicate auditor independently reconstructs group identities from canonical row provenance for the six supported adapters:
+- CLINC150: row-level group derived from \`train/oos_train\` row ID.
+- Banking77: row-level group derived from train CSV row ID.
+- SLURP: row-level group derived from source \`slurp_id\`, retaining the shared SLURP/HWU lineage namespace.
+- HINT3: bot-level parent group reconstructed from the train CSV filename; rows cannot silently be assigned to different bot groups.
+- SGD: indivisible \`dialogue_id\` reconstructed from row ID; a forged per-turn group ID is rejected.
+- Taskmaster-2: indivisible \`conversation_id\` reconstructed from row ID; a forged per-turn group ID is rejected.
+
+These checks run in addition to raw file pin/provenance checks, duplicate-row identity validation and parent group split isolation. They do not prove semantic independence or intent-taxonomy correctness.
+
+Atomic export publication now uses a same-directory hard link from the completed temporary file to the final target. This fails atomically if another process creates the target after the initial existence check, rather than allowing a replacement operation to overwrite a concurrently-created file. The temporary file is removed on failure.
+
+Adversarial CI at PR #35 HEAD \`7094ef73e16c46350139fb96fa6d040ff3080c8b\` passed **174 tests** (3 warnings); package compilation, CLI smoke and read-only export preflight also passed. Synthetic regression cases cover schema/intent mismatch, duplicate dialogue IDs across SGD shards, forged SGD/Taskmaster parent groups, malformed manifest roots and concurrent output creation.
+
 ## What is not checked
 
 - No semantic or near-duplicate detection. Character/embedding similarity requires a separately pre-registered method and human adjudication; it must not be silently treated as a duplicate label.
