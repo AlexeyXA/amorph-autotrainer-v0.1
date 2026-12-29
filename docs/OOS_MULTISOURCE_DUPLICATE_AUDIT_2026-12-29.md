@@ -36,6 +36,45 @@ The largest collision groups by SLURP intent are `datetime_query` (26), `weather
 
 **Disposition:** the 102 collided rows must be excluded from any OOS pool or mapped to an in-scope analogue. This is row-level evidence, not proof that all remaining SLURP intents are semantically OOS. Absence of exact string collision is not semantic independence.
 
+### HWU / NLU Evaluation Data vs SLURP text lineage
+
+The two HWU files at the pinned repository revision were compared against SLURP's pinned `train.jsonl`, using each dataset's normalized utterance field (`answer_normalised` for HWU and `sentence` for SLURP).
+
+| HWU file | CSV rows | Rows with non-empty normalized text | Unique normalized texts | Exact matching rows to SLURP train | Unique matching texts |
+|---|---:|---:|---:|---:|---:|
+| AnnotatedData | 25,716 | 20,818 | 20,686 | 9,926 | 9,917 |
+| raw-normalised | 25,590 | 25,580 | 21,624 | 12,184 | 9,930 |
+
+SLURP train contains 11,514 rows and 11,502 unique normalized texts. Thus, 9,917 and 9,930 of those 11,502 unique SLURP texts (86.2% and 86.3%, respectively) appear exactly in the two pinned HWU variants. This is a very large exact-text intersection and is consistent with shared corpus lineage, not independent samples.
+
+The two HWU files are themselves distinct versions:
+- 20,475 unique normalized texts are shared between the files.
+- 211 unique texts occur only in AnnotatedData.
+- 1,149 unique texts occur only in the raw-normalised file.
+- AnnotatedData contains 45 duplicate-text groups / 132 excess rows among non-empty normalized values.
+- The raw-normalised file contains 1,624 duplicate-text groups / 3,956 excess rows among non-empty normalized values.
+
+#### Primary-source lineage evidence
+
+The SLURP EMNLP 2020 paper says the prompted textual data was manually annotated and released as the text-only NLU benchmark Liu et al. (2019): https://aclanthology.org/2020.emnlp-main.588.pdf. Amazon Science's comparison table lists NLU Evaluation Data (Liu et al., 2019) as 25,716 utterances, 18 domains and 54 intents: https://www.amazon.science/blog/amazon-releases-51-language-dataset-for-language-understanding. Those aggregate counts match the pinned HWU AnnotatedData file's observed 25,716 rows, 18 scenarios and 54 observed intents.
+
+The combination of the primary-source statement, matching dataset identity/counts, and 86% exact normalized-text overlap means these should be treated as a **shared text-data lineage**. It does not imply that every SLURP row is duplicated in HWU, that source annotations are identical, or that all common-source rows are in the same original split.
+
+**Disposition:** do not count HWU NLU Evaluation Data and SLURP as independent corpora or add their row counts together to claim independent OOS support. Keep the two HWU CSV variants separate. Preserve row-level source/commit/file/split/intent provenance; any later sample must deduplicate exact normalized utterances globally and decide which source annotation/split owns each row. This is a source-independence blocker, not proof that the entire HWU or SLURP dataset is unusable.
+
+### Banking77 vs CLINC / SLURP exact overlap
+
+Banking77 was scanned at its pinned train and test files using `text` against CLINC `train` / `oos_train` and SLURP `sentence`.
+
+| Partition | Rows | Unique texts | Within-partition duplicate groups | Exact unique matches to CLINC in-scope | CLINC OOS matches | SLURP matches |
+|---|---:|---:|---:|---:|---:|---:|
+| Banking77 train | 10,003 | 9,999 | 4 | 1 | 0 | 0 |
+| Banking77 test | 3,080 | 3,079 | 1 | 2 | 0 | 0 |
+
+All three CLINC in-scope exact overlaps fall under the Banking77 `card_not_working` intent. No exact normalized-text matches were found against CLINC OOS train or SLURP train. This small lexical collision count does not establish semantic or source independence, and source-level intent mapping remains necessary.
+
+**Disposition:** Banking77 is not wholesale OOS. Keep it as a fine-grained banking source for reviewed label-level crosswalks. The official Banking77 test file was inspected for this overlap audit, so it must not later be described as a blind, untouched holdout.
+
 ### HINT3 v1 train/test and bot identity
 
 Observed normalized-text counts:
@@ -109,15 +148,15 @@ No exact normalized USER-turn matches were found between Taskmaster-2 and CLINC 
 1. Preserve all upstream source splits and source-specific grouping keys. The parent dialogue, not an extracted turn, is the split unit for SGD/Taskmaster.
 2. Build a global exact-text collision graph after normalization. A normalized text that appears in more than one intended split must remain in one split or be quarantined; it cannot silently cross train/validation/confirmatory boundaries.
 3. Preserve bot identity for HINT3. Cross-bot text or label matches do not establish equivalent intent semantics.
-4. Remove or adjudicate the 102 SLURP rows that exactly collide with CLINC in-scope train before assigning any SLURP sample to OOS.
-5. Never infer OOS solely from a source or domain name. Confirm the intent mapping against CLINC's supported-intent taxonomy.
+4. Remove or adjudicate the 102 SLURP rows that exactly collide with CLINC in-scope train before assigning any SLURP sample to OOS. Do not pool HWU NLU Evaluation Data and SLURP as independent corpora; exact text overlap is about 86% of unique SLURP train texts.
+5. Never infer OOS solely from a source or domain name. Confirm the intent mapping against CLINC's supported-intent taxonomy. Keep Banking77 at label level: only three exact train/test lexical matches to CLINC in-scope were found, but broader semantic overlap still needs review.
 6. Do not use any of the exposed CLINC confirmatory material for threshold selection. A new confirmatory group must be frozen from independent source/domain groups before model evaluation.
 
 ## Audit limitations and remaining blockers
 
 - Exact normalized matching only; fuzzy/semantic duplicates and paraphrases remain untested.
 - SGD utterance files were not fetched or compared; only schemas were pinned and inspected.
-- HWU and Banking77 cross-source exact/near-duplicate scans remain outstanding.
+- HWU/SLURP exact overlap has now been audited; fuzzy/semantic/near-duplicate scans remain outstanding. Banking77 exact overlap against CLINC/SLURP has now been audited; fuzzy/semantic scans remain outstanding.
 - The MASSIVE official archive was not downloaded; its English en-US lineage is SLURP-derived.
 - Bavard remains a lineage index, not independent evidence; upstream derivative subset and license conflicts remain unresolved.
 - HINT3 ODbL/DBCL and CLINC license/version issues remain legal/provenance gates.
