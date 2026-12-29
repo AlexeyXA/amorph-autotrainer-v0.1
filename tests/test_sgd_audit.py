@@ -190,10 +190,16 @@ def test_sgd_cross_source_overlap_counts_and_generic_phrase_split(sgd_fixture):
     assert overlap["clinc_in_scope_train"]["matching_user_turn_rows"] == 2
     assert overlap["clinc_in_scope_train"]["unique_matching_normalized_texts"] == 1
     assert overlap["clinc_in_scope_train"]["affected_dialogue_ids"] == 2
+    assert overlap["clinc_in_scope_train"]["by_service_rows"] == {"Banks_1": 2}
     assert overlap["clinc_oos_train"]["matching_user_turn_rows"] == 1
     assert overlap["clinc_oos_train"]["non_generic_phrase_rows"] == 1
+    assert overlap["clinc_oos_train"]["by_service_rows"] == {"Hotels_1": 1}
     assert overlap["slurp_train"]["matching_user_turn_rows"] == 1
+    assert overlap["slurp_train"]["unattributed_service_rows"] == 1
+    assert overlap["slurp_train"]["by_service_rows"] == {}
     assert overlap["hint3_train"]["matching_user_turn_rows"] == 1
+    assert overlap["hint3_train"]["unattributed_service_rows"] == 1
+    assert overlap["hint3_train"]["by_service_rows"] == {}
 
 
 def test_sgd_file_hashes_are_recorded_and_pins_enforced(sgd_fixture):
