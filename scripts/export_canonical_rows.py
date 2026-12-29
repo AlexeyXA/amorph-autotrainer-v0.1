@@ -42,12 +42,13 @@ def main(argv: list[str] | None = None) -> int:
         required=True,
         help="New canonical JSONL output path. Existing paths are never overwritten.",
     )
+    args = parser.parse_args(argv)
     try:
         summary = export_canonical_rows(
-            parser.parse_args(argv).manifest,
-            parser.parse_args(argv).source_root,
-            parser.parse_args(argv).source,
-            parser.parse_args(argv).output,
+            args.manifest,
+            args.source_root,
+            args.source,
+            args.output,
         )
     except ExportAuthorizationError as exc:
         print(json.dumps({"export_status": "blocked", "reason": str(exc)}, indent=2))
