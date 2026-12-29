@@ -277,7 +277,16 @@ def _load_banking77_train(
 
 def _load_taskmaster2_user_turns(
     directory: Path, manifest: dict[str, Any]
-) -> tuple[set[str], list[dict[str, Any]], dict[str, Any], dict[str, dict[str, Any]]]:
+) -> tuple[
+    set[str],
+    list[dict[str, Any]],
+    dict[str, Any],
+    dict[str, dict[str, Any]],
+    Counter[str],
+    dict[str, set[str]],
+    Counter[str],
+    Counter[str],
+]:
     source = _source_record(manifest, "taskmaster2")
     pins = [
         item for item in source.get("files", [])
@@ -299,6 +308,8 @@ def _load_taskmaster2_user_turns(
     hashes: set[str] = set()
     text_counts: Counter[str] = Counter()
     text_conversations: dict[str, set[str]] = defaultdict(set)
+    generic_text_counts: Counter[str] = Counter()
+    non_generic_text_counts: Counter[str] = Counter()
     conversation_counts: Counter[str] = Counter()
     file_records: list[dict[str, Any]] = []
     domain_index: dict[str, dict[str, Any]] = {}
@@ -372,8 +383,10 @@ def _load_taskmaster2_user_turns(
                 file_text_conversations[digest].add(conversation_id)
                 if len(normalized) <= 20 and len(normalized.split()) <= 3:
                     file_generic_hashes.add(digest)
+                    generic_text_counts[digest] += 1
                 else:
                     file_non_generic_hashes.add(digest)
+                    non_generic_text_counts[digest] += 1
                 file_user_turns += 1
                 user_turns_total += 1
 
@@ -418,7 +431,16 @@ def _load_taskmaster2_user_turns(
         "parent_group": "conversation_id; duplicate IDs across domain files remain one parent identity and require adjudication",
         "raw_utterances_stored_in_report": False,
     }
-    return hashes, file_records, metrics, domain_index
+    return (
+        hashes,
+        file_records,
+        metrics,
+        domain_index,
+        text_counts,
+        text_conversations,
+        generic_text_counts,
+        non_generic_text_counts,
+    )
 
 
 def _service_domain(service: str) -> str:
@@ -532,15 +554,57 @@ def audit_sgd_train(
 
     taskmaster_metrics: dict[str, Any] | None = None
     taskmaster_by_file: dict[str, dict[str, Any]] = {}
+    taskmaster_text_counts: Counter[str] = Counter()
+    taskmaster_text_conversations: dict[str, set[str]] = defaultdict(set)
+    taskmaster_generic_text_counts: Counter[str] = Counter()
+    taskmaster_non_generic_text_counts: Counter[str] = Counter()
     if taskmaster_data_dir is not None:
-        taskmaster_by_file: dict[str, dict[str, Any]] = {}
         (
             source_sets["taskmaster2_user"],
             taskmaster_hashes,
             taskmaster_metrics,
             taskmaster_by_file,
+            taskmaster_text_counts,
+            taskmaster_text_conversations,
+            taskmaster_generic_text_counts,
+            taskmaster_non_generic_text_counts,
         ) = _load_taskmaster2_user_turns(Path(taskmaster_data_dir), manifest)
         comparison_file_hashes.extend(taskmaster_hashes)
+
+    if taskmaster_metrics is not None:
+        shared_taskmaster_sgd_hashes = (
+            source_sets.get("taskmaster2_user", set()) & set(user_text_counts)
+        )
+        affected_taskmaster_conversations: set[str] = set()
+        for digest in shared_taskmaster_sgd_hashes:
+            affected_taskmaster_conversations.update(
+                taskmaster_text_conversations.get(digest, set())
+            )
+        taskmaster_metrics.update({
+            "unique_texts_shared_with_sgd_train": len(shared_taskmaster_sgd_hashes),
+            "taskmaster_user_turn_rows_shared_with_sgd": sum(
+                taskmaster_text_counts.get(digest, 0)
+                for digest in shared_taskmaster_sgd_hashes
+            ),
+            "taskmaster_conversations_affected_by_sgd_overlap": len(
+                affected_taskmaster_conversations
+            ),
+            "shared_unique_texts_short_generic_heuristic": len(
+                shared_taskmaster_sgd_hashes & set(taskmaster_generic_text_counts)
+            ),
+            "shared_unique_texts_non_generic_heuristic": len(
+                shared_taskmaster_sgd_hashes & set(taskmaster_non_generic_text_counts)
+            ),
+            "taskmaster_user_turn_rows_shared_with_sgd_short_generic": sum(
+                taskmaster_generic_text_counts.get(digest, 0)
+                for digest in shared_taskmaster_sgd_hashes
+            ),
+            "taskmaster_user_turn_rows_shared_with_sgd_non_generic": sum(
+                taskmaster_non_generic_text_counts.get(digest, 0)
+                for digest in shared_taskmaster_sgd_hashes
+            ),
+            "exact_match_semantics": "unique normalized text hashes; exact lexical equality only",
+        })
 
     fingerprint_recomputation: dict[str, Any] | None = None
     if fingerprint_manifest_path is not None:
