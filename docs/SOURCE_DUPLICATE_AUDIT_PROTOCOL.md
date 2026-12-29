@@ -28,6 +28,17 @@ Optional \`experiment_split\` records the new proposed split assignment (for exa
 
 The \`group_id\` must be stable and namespaced within its lineage. For dialogue corpora, all turns from a conversation share the same group ID. For HINT3, bot identity must be retained; whether bot-level grouping is feasible for a four-way split is a separate design decision, not something this tool invents. For ungrouped single-utterance corpora, use a stable row-level group ID rather than a random split assignment.
 
+## Source-split and parent-group safeguards
+
+The audit fails closed on two additional boundary mistakes:
+
+- A row from an original source \`test\` partition may only be assigned to \`confirmatory\`, \`holdout\`, \`reserved\`, \`source_test\`, \`official_test\` or \`test\`. It cannot be reassigned to fit, validation or the acceptance gate.
+- Original \`dev\` / \`devel\` / \`validation\` / \`eval\` / \`holdout\` partitions cannot be mapped into experiment \`train\` / \`training\` / \`fit\`.
+- A parent group identified by \`(lineage_id, group_id)\` may not span more than one original source split, even where all rows are assigned to the same experiment split.
+- Unicode NFKC-only compatibility collisions are separately counted and block the gate pending review; they are not silently merged into primary exact duplicates.
+
+These rules preserve the original source partition and parent-dialogue boundary. They do not decide whether a source's dev or test partition is legally or scientifically eligible as a new confirmatory cohort; that source-specific decision must be pre-registered.
+
 ## What is checked
 
 1. Every row must match an exact source ID, repository, commit, file path, raw SHA-256 and license statement in the pinned manifest. Unhashed files are rejected.
