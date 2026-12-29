@@ -37,8 +37,12 @@ def wilson_interval(
         * ((p * (1.0 - p) / trials) + (z2 / (4.0 * trials * trials))) ** 0.5
         / denominator
     )
-    lower = max(0.0, center - half_width)
-    upper = min(1.0, center + half_width)
+    raw_lower = center - half_width
+    raw_upper = center + half_width
+    # Floating-point round-off can leave a theoretical boundary at a tiny
+    # positive value (for example 2.8e-17 for 0/n). Clamp numerical noise.
+    lower = 0.0 if raw_lower < 1e-12 else max(0.0, raw_lower)
+    upper = 1.0 if raw_upper > 1.0 - 1e-12 else min(1.0, raw_upper)
     return {
         "lower": float(lower),
         "upper": float(upper),
