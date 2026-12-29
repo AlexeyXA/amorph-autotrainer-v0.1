@@ -78,14 +78,6 @@ def build_sgd_download_plan(manifest: dict[str, Any]) -> list[dict[str, Any]]:
     expected_count = stats.get("train_dialogue_files") if isinstance(stats, dict) else None
     if type(expected_count) is not int or expected_count <= 0:
         raise PinnedSourceDownloadError("SGD statistics.train_dialogue_files is missing/invalid.")
-    expected_total_bytes = stats.get("train_dialogue_files_total_bytes")
-    if type(expected_total_bytes) is not int or expected_total_bytes <= 0:
-        raise PinnedSourceDownloadError("SGD statistics.train_dialogue_files_total_bytes is missing/invalid.")
-    pinned_total_bytes = sum(_blob_and_size(pin, "sgd")[1] for pin in shards)
-    if pinned_total_bytes != expected_total_bytes:
-        raise PinnedSourceDownloadError(
-            f"SGD train shard byte-total mismatch: expected {expected_total_bytes}, pins sum to {pinned_total_bytes}."
-        )
     if len(schema) != 1:
         raise PinnedSourceDownloadError(
             f"Expected one pinned SGD train/schema.json, found {len(schema)}."
@@ -100,6 +92,15 @@ def build_sgd_download_plan(manifest: dict[str, Any]) -> list[dict[str, Any]]:
     shard_numbers = sorted(int(_DIALOGUE_RE.fullmatch(pin["path"]).group(1)) for pin in shards)
     if shard_numbers != list(range(1, expected_count + 1)):
         raise PinnedSourceDownloadError("SGD train dialogue shard numbering is incomplete or non-contiguous.")
+
+    expected_total_bytes = stats.get("train_dialogue_files_total_bytes")
+    if type(expected_total_bytes) is not int or expected_total_bytes <= 0:
+        raise PinnedSourceDownloadError("SGD statistics.train_dialogue_files_total_bytes is missing/invalid.")
+    pinned_total_bytes = sum(_blob_and_size(pin, "sgd")[1] for pin in shards)
+    if pinned_total_bytes != expected_total_bytes:
+        raise PinnedSourceDownloadError(
+            f"SGD train shard byte-total mismatch: expected {expected_total_bytes}, pins sum to {pinned_total_bytes}."
+        )
 
     plan: list[dict[str, Any]] = []
 
