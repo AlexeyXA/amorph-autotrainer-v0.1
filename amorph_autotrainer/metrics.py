@@ -4,6 +4,7 @@ from typing import Any
 
 import numpy as np
 from sklearn.metrics import accuracy_score, balanced_accuracy_score, f1_score, precision_recall_fscore_support
+from .uncertainty import bernoulli_metric_summary
 
 
 def classification_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, Any]:
@@ -60,13 +61,17 @@ def evaluate_task_requirements(
     index_by_label = {label: i for i, label in enumerate(all_labels)}
     for label, i in index_by_label.items():
         predicted_support = int(np.count_nonzero(pred_labels == label))
+        true_support = int(support[i])
+        true_positive = int(np.count_nonzero((true_labels == label) & (pred_labels == label)))
         metrics_by_label[label] = {
             # Precision is undefined when the model predicts no examples of this
             # class. Do not let sklearn's zero_division=0 masquerade as a measured 0.
             "precision": float(precision[i]) if predicted_support > 0 else None,
-            "recall": float(recall[i]) if support[i] > 0 else None,
-            "true_support": int(support[i]),
+            "recall": float(recall[i]) if true_support > 0 else None,
+            "true_support": true_support,
             "predicted_support": predicted_support,
+            "precision_uncertainty": bernoulli_metric_summary(true_positive, predicted_support),
+            "recall_uncertainty": bernoulli_metric_summary(true_positive, true_support),
         }
 
     checks: list[dict[str, Any]] = []
