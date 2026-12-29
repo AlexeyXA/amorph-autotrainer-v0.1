@@ -102,13 +102,14 @@ def _read_pinned_source_bytes(
         raw = actual_path.read_bytes()
     except OSError as exc:
         raise SGDAuditError(f"Cannot read pinned comparison file {actual_path}: {exc}") from exc
-    if not isinstance(file_pin.get("size_bytes", file_pin.get("size")), int):
-        raise SGDAuditError(f"Manifest has no byte-size pin for {source_id}:{relative_path}.")
     expected_size = file_pin.get("size_bytes", file_pin.get("size"))
-    if len(raw) != expected_size:
-        raise SGDAuditError(
-            f"Byte-size mismatch for {source_id}:{relative_path}: expected {expected_size}, got {len(raw)}."
-        )
+    if expected_size is not None:
+        if not isinstance(expected_size, int) or expected_size < 0:
+            raise SGDAuditError(f"Invalid byte-size pin for {source_id}:{relative_path}.")
+        if len(raw) != expected_size:
+            raise SGDAuditError(
+                f"Byte-size mismatch for {source_id}:{relative_path}: expected {expected_size}, got {len(raw)}."
+            )
     expected_blob = file_pin.get("git_blob_sha") or file_pin.get("blob")
     if not isinstance(expected_blob, str) or _git_blob_sha(raw) != expected_blob:
         raise SGDAuditError(f"Git blob SHA mismatch for {source_id}:{relative_path}.")
