@@ -204,7 +204,8 @@ def _row(
         "row_id": row_id,
         "group_id": group_id,
         "lineage_id": lineage_id,
-        "text": text.strip(),
+        # Keep the source utterance verbatim; normalization belongs to the audit.
+        "text": text,
     }
     if any(not isinstance(value, str) for value in values.values()):
         raise CanonicalExportError("Canonical row contains non-string provenance values.")
