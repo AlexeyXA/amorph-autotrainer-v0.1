@@ -133,7 +133,7 @@ def test_clinc_and_banking_export_preserves_original_train_partitions_and_pins(t
     clinc_raw = json.dumps(
         {
             "train": [
-                ["transfer money now", "transfer_money"],
+                [" transfer money now ", "transfer_money"],
                 ["check the current balance", "balance"],
             ],
             "oos_train": [["find a taxi in town", "oos"]],
@@ -186,6 +186,11 @@ def test_clinc_and_banking_export_preserves_original_train_partitions_and_pins(t
         "clinc150_data_full": 3,
     }
     assert len(rows) == 5
+    clinc_transfer = next(
+        row for row in rows
+        if row["source_id"] == "clinc150_data_full" and row["intent"] == "transfer_money"
+    )
+    assert clinc_transfer["text"] == " transfer money now "
     assert {row["original_split"] for row in rows if row["source_id"] == "clinc150_data_full"} == {
         "train", "oos_train"
     }
