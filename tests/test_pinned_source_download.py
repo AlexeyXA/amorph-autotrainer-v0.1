@@ -309,8 +309,8 @@ def test_materialize_returns_named_input_paths_and_all_verified_hash_records(tmp
     assert result["hint3_dir"] == tmp_path / "hint3_v1" / "dataset/v1/train"
     assert result["banking_train_path"] == tmp_path / "banking77" / "banking_data/train.csv"
     assert result["taskmaster_data_dir"] == tmp_path / "taskmaster2" / "TM-2-2020" / "data"
-    assert len(result["hash_records"]) == 17
-    assert len(seen) == 17
+    assert len(result["hash_records"]) == 16
+    assert len(seen) == 16
     assert {source_id for source_id, _, _ in seen} == {
         "sgd", "clinc150_data_full", "slurp_text", "hint3_v1", "banking77", "taskmaster2"
     }
