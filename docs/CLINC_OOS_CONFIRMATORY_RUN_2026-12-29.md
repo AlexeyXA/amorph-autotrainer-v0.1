@@ -51,7 +51,7 @@ Frozen split (seed 42):
 
 The holdout's in-scope portion is stratified approximately evenly across the 150 labels. This is a class-balanced stress sample, not the natural operational distribution of intents. Its FPR and false-rejection count must not be presented as production-weighted estimates without deployment intent weights.
 
-The AMORPH `data_report.json` warning says that the near-duplicate audit and grouped split were skipped above the configured limit. That wording conflates two separate checks: `near_duplicate_audit.status = skipped_size_limit` confirms that the similarity-based audit was skipped, while the same report records `group_column_used = group_id` and `distinct_external_groups = 14,700`. **The group-aware split did run; the similarity audit did not.** This does not rule out semantic near-duplicates.
+The first follow-up artifact exposed an overbroad warning in AMORPH `data.py`: it said both the near-duplicate audit and grouped split were skipped. That wording was corrected at source in commit `790dffee9be6b4569567c23518d0392c21c8b749`. The current full artifact (run `52497701370`) now says only the similarity-based audit was skipped. It separately records `split_method = milp_group_assignment_with_group_column_near_duplicate_audit_skipped`, `group_column_used = group_id`, `distinct_external_groups = 14,700`, and `group_split_optimizer.solver_status = optimal`. **The group-aware split did run; the similarity audit did not.** This does not rule out semantic near-duplicates.
 
 ## Internal AMORPH result
 
@@ -165,3 +165,32 @@ A third workflow execution (the second full run after the initial result) used c
 - D: **FAIL**, selected strategy TF-IDF, internal business requirements false; both TF-IDF and E5 continue to have 0/80 OOS recall and undefined OOS precision.
 
 This is another repeat of the same pinned source, seed and holdout, not a new independent sample. It verifies the final reporting path, not additional generalization evidence.
+
+
+## Grok follow-up fixes and final exact-head verification
+
+After the independent ACCEPT_WITH_CHANGES review, the research branch was updated to:
+- report the selected strategy's confirmatory primary result independently from the internal AMORPH business result in D_verdict;
+- preserve a concrete failure_reasons list and return INCONCLUSIVE when confirmatory support is insufficient or E5 is unavailable;
+- populate per-label train_split_support from AMORPH's actual train partition (OOS=7), while reporting fit-pool support separately (OOS=20);
+- correct the generic data.py warning so skipped similarity audit is not confused with group-aware splitting;
+- add regression tests for the D verdict, actual train support, and warning/split distinction.
+
+Final full workflow on the current research branch head 48e0657477d6b2ba29afe4b2404e6fa65a24c547:
+
+- Workflow: [#52497701370](https://github.com/AlexeyXA/amorph-autotrainer-v0.1/actions/runs/52497701370)
+- Artifact: [#18135401709](https://github.com/AlexeyXA/amorph-autotrainer-v0.1/actions/runs/52497701370/artifacts/18135401709)
+- Artifact ZIP SHA-256: 28e37a6fa4858c7b8c15a244ad1fbb6c5b47a32846cb6e91f5ac7d5ccf2433d5
+- Unit tests: **96 passed**; package/script compilation: passed; frozen benchmark execution and artifact upload: passed.
+- Push CI: [#52497701733](https://github.com/AlexeyXA/amorph-autotrainer-v0.1/actions/runs/52497701733) — SUCCESS.
+- PR CI: [#52497707559](https://github.com/AlexeyXA/amorph-autotrainer-v0.1/actions/runs/52497707559) — SUCCESS.
+
+The final artifact confirms:
+- Structured D_verdict = FAIL, with both internal_validation_or_acceptance_gate_requirement_failure and selected_strategy_confirmatory_primary_floor_failure.
+- confirmatory_oos_support = 80 (frozen minimum 50); confirmatory_primary_pass = false.
+- Internal OOS split remains train=7, validation=3, acceptance_gate=7, test=3; fit_pool_oos_support = 20, actual_train_split_oos_support = 7.
+- Per-label OOS train_split_support = 7; both TF-IDF and E5 remain at OOS recall 0/80, predicted OOS 0, precision null, and FPR 0/320.
+- NFKC audit: 15,100 unique texts, 0 duplicates.
+- The corrected audit warning says only that similarity-based near-duplicate auditing was skipped. The group-aware MILP split is recorded as optimal across 14,700 group IDs.
+
+This is a **code/report verification rerun on the same pinned source, seed and confirmatory holdout**, not an independent experiment or new sample size. It does not justify tuning against this holdout, a claim of open-world OOD detection, or a production-readiness claim. No thresholds, model-selection defaults, or main-branch code were changed.
