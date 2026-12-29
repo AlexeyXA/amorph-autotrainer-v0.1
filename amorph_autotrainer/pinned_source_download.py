@@ -9,6 +9,16 @@ from pathlib import Path
 from typing import Any, Callable
 
 _DIALOGUE_RE = re.compile(r"^train/dialogues_(\d{3})\.json$")
+_TASKMASTER2_PATHS = (
+    "TM-2-2020/data/flights.json",
+    "TM-2-2020/data/food-ordering.json",
+    "TM-2-2020/data/hotels.json",
+    "TM-2-2020/data/movies.json",
+    "TM-2-2020/data/music.json",
+    "TM-2-2020/data/restaurant-search.json",
+    "TM-2-2020/data/sports.json",
+)
+
 
 
 class PinnedSourceDownloadError(ValueError):
@@ -140,6 +150,7 @@ def build_sgd_download_plan(manifest: dict[str, Any]) -> list[dict[str, Any]]:
     compare_specs = [
         ("clinc150_data_full", {"data/data_full.json"}),
         ("slurp_text", {"dataset/slurp/train.jsonl"}),
+        ("banking77", {"banking_data/train.csv"}),
     ]
     for source_id, required_paths in compare_specs:
         source = _find_source(manifest, source_id)
@@ -166,6 +177,21 @@ def build_sgd_download_plan(manifest: dict[str, Any]) -> list[dict[str, Any]]:
         )
     for pin in sorted(hint_train, key=lambda item: item["path"]):
         add("hint3_v1", pin, required_raw_sha=True)
+
+    taskmaster = _find_source(manifest, "taskmaster2")
+    taskmaster_files = [
+        pin for pin in taskmaster.get("files", [])
+        if isinstance(pin, dict) and pin.get("path") in _TASKMASTER2_PATHS
+    ]
+    if len(taskmaster_files) != len(_TASKMASTER2_PATHS):
+        raise PinnedSourceDownloadError(
+            f"Expected exactly {len(_TASKMASTER2_PATHS)} pinned Taskmaster-2 domain files, "
+            f"found {len(taskmaster_files)}."
+        )
+    if {pin.get("path") for pin in taskmaster_files} != set(_TASKMASTER2_PATHS):
+        raise PinnedSourceDownloadError("Taskmaster-2 domain file set is incomplete.")
+    for pin in sorted(taskmaster_files, key=lambda item: item["path"]):
+        add("taskmaster2", pin, required_raw_sha=True)
 
     # This explicit guard makes accidental dev/test downloads a plan error.
     forbidden = [
@@ -271,8 +297,13 @@ def materialize_sgd_audit_inputs(
     work_dir: str | Path,
     *,
     opener: Callable[..., Any] = urllib.request.urlopen,
-) -> tuple[Path, Path, Path, Path, list[dict[str, Any]]]:
-    """Download only pinned SGD train + CLINC/SLURP/HINT3 train comparison inputs."""
+) -> dict[str, Any]:
+    """Download pinned SGD train and exact-comparison sources.
+
+    SGD and Banking77 are train-only. Taskmaster-2 has no official train/test
+    split in this usage: all seven pinned domain dialogue files are scanned
+    for USER turns only, with conversation_id retained as the parent group.
+    """
     root = Path(work_dir)
     plan = build_sgd_download_plan(manifest)
     hash_records: list[dict[str, Any]] = []
@@ -284,8 +315,12 @@ def materialize_sgd_audit_inputs(
         hash_records.append(record)
         destinations[(item["source_id"], item["path"])] = destination
 
-    sgd_root = root / "sgd"
-    clinc_path = destinations[("clinc150_data_full", "data/data_full.json")]
-    slurp_path = destinations[("slurp_text", "dataset/slurp/train.jsonl")]
-    hint3_dir = root / "hint3_v1" / "dataset/v1/train"
-    return sgd_root, clinc_path, slurp_path, hint3_dir, hash_records
+    return {
+        "sgd_root": root / "sgd",
+        "clinc_path": destinations[("clinc150_data_full", "data/data_full.json")],
+        "slurp_path": destinations[("slurp_text", "dataset/slurp/train.jsonl")],
+        "hint3_dir": root / "hint3_v1" / "dataset/v1/train",
+        "banking_train_path": destinations[("banking77", "banking_data/train.csv")],
+        "taskmaster_data_dir": root / "taskmaster2" / "TM-2-2020" / "data",
+        "hash_records": hash_records,
+    }
