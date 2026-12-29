@@ -39,18 +39,19 @@ def run(
 
     # This is a read-only research audit. It deliberately does not require
     # ingestion_authorized=true because no source rows are added to AMORPH.
-    sgd_root, clinc_path, slurp_path, hint3_dir, download_hashes = (
-        materialize_sgd_audit_inputs(manifest, work_dir)
-    )
+    inputs = materialize_sgd_audit_inputs(manifest, work_dir)
 
     audit = audit_sgd_train(
         manifest_path,
-        sgd_root,
-        clinc_full_path=clinc_path,
-        slurp_train_path=slurp_path,
-        hint3_train_dir=hint3_dir,
+        inputs["sgd_root"],
+        clinc_full_path=inputs["clinc_path"],
+        slurp_train_path=inputs["slurp_path"],
+        hint3_train_dir=inputs["hint3_dir"],
         fingerprint_manifest_path=fingerprint_manifest_path,
+        banking_train_path=inputs["banking_train_path"],
+        taskmaster_data_dir=inputs["taskmaster_data_dir"],
     )
+    download_hashes = inputs["hash_records"]
 
     report = {
         "report_version": "1.0",
@@ -64,6 +65,8 @@ def run(
                 "clinc": "data_full train + oos_train only",
                 "slurp": "train only",
                 "hint3": "v1 train bot CSVs only",
+                "banking77": "banking_data/train.csv only; official test excluded",
+                "taskmaster2": "all seven pinned domain dialogue JSONs; USER turns only; conversation_id preserved",
             },
             "raw_utterances_in_report": False,
             "raw_source_files_in_artifact": False,
@@ -89,8 +92,8 @@ def run(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=(
-            "Download and audit only pinned SGD train shards plus pinned CLINC, "
-            "SLURP and HINT3 train comparison inputs. No ingestion or training."
+            "Download and audit pinned SGD train shards, CLINC, SLURP, HINT3, "
+            "Banking77 train and Taskmaster-2 USER turns. No ingestion or training."
         )
     )
     parser.add_argument(
