@@ -32,6 +32,7 @@ Pinned source:
 - `data_full.json` SHA-256: `36923c3705a59e08fe9c3883d8bc2dd966ef93e22cb78ac41171782a698d56e0`.
 - Extracted official-training rows: 15,000 in-scope + 100 OOS = 15,100.
 - Exact normalized-text audit: 15,100 unique keys, zero duplicates, zero conflicting normalized texts.
+- Secondary Unicode NFKC + whitespace-collapse + strip + casefold audit: **15,100 unique texts, 0 duplicates** (`nfkc_duplicate_texts = 0`).
 - The runner extracted only `train` and `oos_train` arrays. The pinned source file is a monolithic JSON that also contains official validation/test arrays, but those arrays were not extracted into the runner's train/selection/confirmatory path.
 - Official validation and official test were not used for model selection, threshold tuning, or confirmatory metrics.
 
@@ -50,6 +51,8 @@ Frozen split (seed 42):
 
 The holdout's in-scope portion is stratified approximately evenly across the 150 labels. This is a class-balanced stress sample, not the natural operational distribution of intents. Its FPR and false-rejection count must not be presented as production-weighted estimates without deployment intent weights.
 
+The AMORPH `data_report.json` warning says that the near-duplicate audit and grouped split were skipped above the configured limit. That wording conflates two separate checks: `near_duplicate_audit.status = skipped_size_limit` confirms that the similarity-based audit was skipped, while the same report records `group_column_used = group_id` and `distinct_external_groups = 14,700`. **The group-aware split did run; the similarity audit did not.** This does not rule out semantic near-duplicates.
+
 ## Internal AMORPH result
 
 AMORPH fitted both requested strategies, `tfidf` and `e5`, using only the 14,700-row fit pool. The selected final strategy was TF-IDF. E5 completed evaluation; it did not fail due to an infrastructure error.
@@ -62,6 +65,8 @@ Internal OOS support by split:
 | Validation | 3 |
 | Acceptance gate | 7 |
 | Internal test | 3 |
+
+The fit pool contained 20 OOS rows, but that is not the classifier's actual training support. Only **7 OOS rows entered the AMORPH `train` partition**; the other 13 went to validation, acceptance gate and internal test. The uncertainty-aware per-label report now names this quantity `train_split_support` and is populated from `data_report.json`'s actual `train` split, not from the 20-row fit pool.
 
 Both candidates returned OOS recall 0 on validation (support 3) and acceptance gate (support 7), with zero OOS predictions and undefined precision. Therefore no candidate was task-eligible under the frozen 0.50 recall/0.50 precision floors.
 
@@ -115,7 +120,7 @@ OOS rejection recall remained 0 at all points. The very high selective accuracy 
 
 **D = FAIL.**
 
-Reason: the final selected strategy failed the mandatory OOS recall/precision contract both on AMORPH's internal validation/acceptance-gate path and on the untouched confirmatory holdout. The confirmatory holdout had 80 OOS examples, above the frozen minimum of 50. The result is not INCONCLUSIVE due to missing E5: E5 was fitted and evaluated, and it also predicted zero OOS examples.
+Reason: the internal AMORPH path failed the mandatory OOS requirements, and the final selected strategy (TF-IDF) also failed the frozen confirmatory primary floors on the untouched holdout. These are separate failure observations: `business_requirements_passed = false` internally and `primary_point_estimate_pass = false` for TF-IDF on the confirmatory sample. Confirmatory OOS support was 80, above the frozen minimum of 50. E5 was fitted and evaluated; it also predicted zero OOS examples. The structured `D_verdict` reports the internal and confirmatory results independently rather than returning only the first failure reason.
 
 This failure is evidence about the tested AMORPH training/selection path under the frozen protocol. It does not show that TF-IDF/E5 are universally incapable of OOS detection, nor does it test an open-world OOD detector.
 
