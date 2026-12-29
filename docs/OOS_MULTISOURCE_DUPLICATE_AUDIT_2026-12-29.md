@@ -45,7 +45,34 @@ Observed normalized-text counts:
 | Train | 1,399 | 1,371 | 28 |
 | Test | 2,371 | 2,306 | 65 |
 
-There are **19 distinct exact normalized texts shared between the original train and test partitions**. Across all six files, 29 duplicate-text groups occur across more than one bot. HINT3 train had no exact text matches to CLINC train/OOS or SLURP train. However, the HINT3 test files had four exact matches to SLURP train and one to CLINC in-scope.
+There are **19 distinct exact normalized texts shared between the original train and test partitions**. Across all six files, 29 duplicate-text groups occur across more than one bot. An independent second pass found 12 HINT3 train rows matching CLINC in-scope, 11 rows matching SLURP train, and zero matching CLINC OOS. Four HINT3 row identities match both CLINC and SLURP; therefore the union is **19 distinct HINT3 train rows** across 18 distinct normalized text strings. The HINT3 test files had four exact matches to SLURP train and one to CLINC in-scope.
+
+#### HINT3 train cross-source overlap correction
+
+The original machine audit incorrectly reported zero HINT3 train rows matching CLINC/SLURP. A separate raw-file check at the exact pinned revisions found:
+
+| HINT3 bot | Rows matching CLINC in-scope | Rows matching SLURP train | Rows matching both | Distinct affected rows |
+|---|---:|---:|---:|---:|
+| curekart | 0 | 1 | 0 | 1 |
+| powerplay11 | 9 | 8 | 3 | 14 |
+| sofmattress | 3 | 2 | 1 | 4 |
+| **Total** | **12** | **11** | **4** | **19** |
+
+There are 18 distinct normalized strings across these 19 rows because the phrase 'order status' appears twice in HINT3 train. Exact row references below use the 1-based CSV line number including the header:
+
+| Bot | Pinned train CSV | CSV lines | Match |
+|---|---|---:|---|
+| curekart | dataset/v1/train/curekart_train.csv | 151 | SLURP train |
+| powerplay11 | dataset/v1/train/powerplay11_train.csv | 94, 399, 402, 404, 415, 449 | CLINC in-scope |
+| powerplay11 | dataset/v1/train/powerplay11_train.csv | 446, 447, 450, 451, 455 | SLURP train |
+| powerplay11 | dataset/v1/train/powerplay11_train.csv | 452, 453, 454 | Both CLINC in-scope and SLURP |
+| sofmattress | dataset/v1/train/sofmattress_train.csv | 265, 278 | CLINC in-scope |
+| sofmattress | dataset/v1/train/sofmattress_train.csv | 213 | SLURP train |
+| sofmattress | dataset/v1/train/sofmattress_train.csv | 271 | Both CLINC in-scope and SLURP |
+
+Most rows are short generic greetings/acknowledgements/negation (for example 'hello', 'hi', 'thanks', 'yes', 'good morning'). The remaining rows include generic or domain-specific phrases such as 'price', 'order status', 'where is my order', and 'where do you live'. These exact matches **must be retained in the lexical overlap audit**, but they do not by themselves prove data copying, shared lineage, semantic-equivalent labels, or a train/test leak. They require source/intent-level adjudication rather than automatic quarantine.
+
+The initial reported value '0' is superseded. An intermediate 22-row estimate was also corrected: the row-level category counts are 12 CLINC matches + 11 SLURP matches - 4 row identities present in both = **19 distinct HINT3 rows**.
 
 Some cross-split repetitions cross bot boundaries and even labels, for example:
 - `powerplay11` train `CHAT_WITH_AN_AGENT` vs `curekart` test `CHAT_WITH_AGENT`;
