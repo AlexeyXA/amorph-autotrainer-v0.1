@@ -76,19 +76,19 @@ def write_json(path: Path, payload: Any) -> None:
 
 def normalize_text(text: str) -> str:
     # Match the exact-dedup normalization used by AMORPH's data loader.
-    return re.sub(r"\\s+", " ", text).strip().casefold()
+    return re.sub(r"\s+", " ", text).strip().casefold()
 
 
 def normalize_audit_text(text: str) -> str:
     # Also record an NFKC-normalized exact-text audit for provenance.
     return re.sub(
-        r"\\s+", " ", unicodedata.normalize("NFKC", text).strip()
+        r"\s+", " ", unicodedata.normalize("NFKC", text).strip()
     ).casefold()
 
 
 def row_set_sha256(rows: list[dict[str, str]]) -> str:
     canonical = "\n".join(sorted(
-        f"{row['label']}\\t{normalize_text(row['text'])}" for row in rows
+        f"{row['label']}\t{normalize_text(row['text'])}" for row in rows
     ))
     return sha256_bytes(canonical.encode("utf-8"))
 
@@ -604,7 +604,14 @@ def evaluate_confirmatory_verdict(
         }
     internal_business = training_result.get("business_requirements_passed")
     internal_gate_powered = training_result.get("acceptance_gate_sufficient")
-    if internal_gate_powered is False or internal_business is None:
+    if internal_business is False:
+        return {
+            "verdict": "FAIL",
+            "reason": "AMORPH's internal validation/acceptance-gate path already demonstrated a mandatory OOS requirement failure.",
+            "internal_business_requirements_passed": False,
+            "internal_acceptance_gate_sufficient": internal_gate_powered,
+        }
+    if internal_business is None or internal_gate_powered is not True:
         return {
             "verdict": "INCONCLUSIVE",
             "reason": "Internal validation/acceptance-gate business result is unknown or underpowered.",
@@ -757,16 +764,20 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                     "model_id": evaluated["model_id"],
                     "model_revision": evaluated["model_revision"],
                 }
-        verdict = evaluate_confirmatory_verdict(
-            training_result=training_result,
-            model_metrics=model_metrics,
-            oos_support=int(np.count_nonzero(labels == "oos")),
-        )
         internal_report_path = training_result.get("report_path")
         internal_report = (
             json.loads(Path(internal_report_path).read_text(encoding="utf-8"))
             if internal_report_path and Path(internal_report_path).is_file()
             else {}
+        )
+        decision_inputs = dict(training_result)
+        decision_inputs["acceptance_gate_sufficient"] = internal_report.get(
+            "acceptance_gate_sufficient"
+        )
+        verdict = evaluate_confirmatory_verdict(
+            training_result=decision_inputs,
+            model_metrics=model_metrics,
+            oos_support=int(np.count_nonzero(labels == "oos")),
         )
         result = {
             "project": "AMORPH AutoTrainer",
@@ -806,6 +817,11 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             },
             "confirmatory_metrics_by_strategy": model_metrics,
             "D_verdict": verdict,
+            "full_path_business_requirements_passed": (
+                True if verdict["verdict"] == "PASS"
+                else False if verdict["verdict"] == "FAIL"
+                else None
+            ),
             "limitations": [
                 "The D holdout was built only from official train and was never used for selection or threshold tuning.",
                 "The 320 in-scope rows are stratified over 150 intents, so per-intent supports are only about 2-3; those per-label intervals are explicitly underpowered and must not be used as individual-intent claims.",
