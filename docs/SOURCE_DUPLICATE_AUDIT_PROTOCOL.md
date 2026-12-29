@@ -127,6 +127,18 @@ Supported adapter contracts are deliberately limited: CLINC150 \`data_full\` tra
 
 The canonical JSONL carries source ID/repository/commit/file hash/license, original source partition, source domain and intent, unique row ID, namespaced group ID, lineage ID and utterance text. Grouping policy: SGD = dialogue; Taskmaster-2 = conversation; HINT3 = bot; CLINC, Banking77 and SLURP use stable row/sample IDs, with SLURP and future HWU rows sharing the same lineage namespace. An export is written to a temporary file then atomically renamed; existing output paths are never overwritten. Raw text is necessarily present in an authorized canonical export, so such files must remain controlled and must not be published as audit artifacts.
 
+Before any real source export, run the read-only preflight:
+
+\`\`\`bash
+python scripts/export_canonical_rows.py \\
+  --manifest data/manifests/oos_source_registry.v0.1.json \\
+  --source clinc150_data_full \\
+  --source banking77 \\
+  --preflight
+\`\`\`
+
+The preflight reports global and per-source blockers, verifies that the registry contains complete integrity pins for the selected adapters, and returns exit code 3 while blocked. It does not open source payload files, create the output directory, or write JSONL. The actual export additionally requires \`--source-root\` and \`--output\`.
+
 **Current authorization remains blocked.** The authoritative registry still has \`ingestion_authorized: false\`; selected source records also lack explicit per-source export approval. The exporter has only synthetic test coverage. Do not change these flags merely to run it: license adjudication and owner approval must precede any real export.
 
 ## Run
