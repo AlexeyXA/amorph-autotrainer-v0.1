@@ -373,3 +373,91 @@ def test_export_rejects_unreviewed_or_unknown_source_ids(tmp_path):
         export_canonical_rows(
             manifest, tmp_path / "sources", ["hwu_annotated"], tmp_path / "rows.jsonl"
         )
+
+
+@pytest.mark.parametrize(
+    ("payload", "message"),
+    [
+        ("[]", "CLINC data_full root"),
+        ('{"train": [{"text": "hello", "label": "greeting"}], "oos_train": []}', "Malformed CLINC row"),
+    ],
+)
+def test_clinc_malformed_payload_fails_as_controlled_export_error(tmp_path, payload, message):
+    root = tmp_path / "sources"
+    manifest_path = tmp_path / "manifest.json"
+    output = tmp_path / "rows.jsonl"
+    raw = payload.encode("utf-8")
+    pin = write_pin(root, "clinc150_data_full", "clinc/oos-eval", "data/data_full.json", raw)
+    source = source_record("clinc150_data_full", "clinc/oos-eval", "a" * 40, [pin])
+    make_manifest(manifest_path, [source], authorized=True)
+
+    with pytest.raises(CanonicalExportError, match=message):
+        export_canonical_rows(manifest_path, root, ["clinc150_data_full"], output)
+
+    assert not output.exists()
+    assert not output.with_name(output.name + ".tmp").exists()
+
+
+@pytest.mark.parametrize(
+    ("record", "message"),
+    [
+        ('["not-an-object"]', "must be an object"),
+        ('{"slurp_id": [], "sentence": "hello", "intent": "greeting"}', "invalid slurp_id"),
+        ('{"slurp_id": 1, "sentence": 17, "intent": "greeting"}', "invalid sentence"),
+        ('{"slurp_id": 1, "sentence": "hello", "intent": ["bad"]}', "invalid intent"),
+    ],
+)
+def test_slurp_malformed_jsonl_records_fail_as_controlled_export_error(
+    tmp_path, record, message
+):
+    root = tmp_path / "sources"
+    manifest_path = tmp_path / "manifest.json"
+    output = tmp_path / "rows.jsonl"
+    raw = (record + "\n").encode("utf-8")
+    pin = write_pin(root, "slurp_text", "pswietojanski/slurp", "dataset/slurp/train.jsonl", raw)
+    source = source_record("slurp_text", "pswietojanski/slurp", "b" * 40, [pin])
+    make_manifest(manifest_path, [source], authorized=True)
+
+    with pytest.raises(CanonicalExportError, match=message):
+        export_canonical_rows(manifest_path, root, ["slurp_text"], output)
+
+    assert not output.exists()
+    assert not output.with_name(output.name + ".tmp").exists()
+
+
+def test_sgd_malformed_frame_action_structure_fails_closed(tmp_path):
+    root = tmp_path / "sources"
+    manifest_path = tmp_path / "manifest.json"
+    output = tmp_path / "rows.jsonl"
+    files = []
+    schema_raw = json.dumps([{"service_name": "Calendar_1", "intents": [{"name": "GetEvents"}]}]).encode()
+    files.append(write_pin(root, "sgd", "google-research-datasets/dstc8-schema-guided-dialogue", "train/schema.json", schema_raw))
+    bad_shard = [
+        {
+            "dialogue_id": "dialogue-bad",
+            "turns": [
+                {
+                    "speaker": "USER",
+                    "utterance": "find my events",
+                    "frames": [{"service": "Calendar_1", "actions": None}],
+                }
+            ],
+        }
+    ]
+    for index in range(1, 128):
+        relative = f"train/dialogues_{index:03d}.json"
+        raw = json.dumps(bad_shard if index == 1 else []).encode("utf-8")
+        files.append(write_pin(root, "sgd", "google-research-datasets/dstc8-schema-guided-dialogue", relative, raw))
+    source = source_record(
+        "sgd",
+        "google-research-datasets/dstc8-schema-guided-dialogue",
+        "f" * 40,
+        files,
+    )
+    make_manifest(manifest_path, [source], authorized=True)
+
+    with pytest.raises(CanonicalExportError, match="actions must be a list"):
+        export_canonical_rows(manifest_path, root, ["sgd"], output)
+
+    assert not output.exists()
+    assert not output.with_name(output.name + ".tmp").exists()
