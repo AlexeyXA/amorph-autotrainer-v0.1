@@ -35,6 +35,7 @@ def make_manifest() -> dict:
         {
             "path": f"train/dialogues_{index:03d}.json",
             "git_blob_sha": f"{index:040x}",
+            "raw_sha256": _sha(900 + index),
             "size_bytes": 100 + index,
         }
         for index in range(1, 128)
@@ -240,6 +241,7 @@ def test_fingerprint_manifest_cross_checks_all_authoritative_source_pins(tmp_pat
         "sgd_dialogue_shards_matched": 127,
         "sgd_commit_matched": True,
         "sgd_train_tree_sha_matched": True,
+        "sgd_dialogue_raw_sha256_pins_matched": 127,
         "sgd_schema_file_matched": True,
         "dataset_file_references_matched": 6,
         "dataset_unique_source_files_matched": 5,
@@ -303,3 +305,26 @@ def test_cli_writes_machine_readable_summary(tmp_path, capsys):
     saved = json.loads(report_path.read_text(encoding="utf-8"))
     assert saved["exact_set_intersections"]["clinc_in_scope_vs_slurp_train"] == 1
     assert saved["source_registry_cross_check"]["sgd_dialogue_shards_matched"] == 127
+
+
+def test_fingerprint_manifest_rejects_missing_sgd_raw_sha256_pin(tmp_path):
+    path = tmp_path / "manifest.json"
+    manifest = make_manifest()
+    del manifest["sgd_train_files"][0]["raw_sha256"]
+    write_manifest(path, manifest)
+
+    with pytest.raises(FingerprintAuditError, match="raw SHA-256 pin"):
+        audit_fingerprint_manifest(path)
+
+
+def test_fingerprint_manifest_rejects_registry_sgd_raw_sha256_mismatch(tmp_path):
+    manifest_path = tmp_path / "manifest.json"
+    registry_path = tmp_path / "source_registry.json"
+    manifest = make_manifest()
+    registry = make_source_registry(manifest)
+    registry["source_records"][0]["files"][1]["raw_sha256"] = "0" * 64
+    write_manifest(manifest_path, manifest)
+    write_manifest(registry_path, registry)
+
+    with pytest.raises(FingerprintAuditError, match="pin mismatch"):
+        audit_fingerprint_manifest(manifest_path, registry_path)
