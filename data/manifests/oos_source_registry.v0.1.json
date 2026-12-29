@@ -21,7 +21,8 @@
         {
           "path": "data/data_full.json",
           "git_blob_sha": "7a7b26c5f2dfbbf213f3e67d2dd0727e1af545aa",
-          "sha256": "36923c3705a59e08fe9c3883d8bc2dd966ef93e22cb78ac41171782a698d56e0"
+          "sha256": "36923c3705a59e08fe9c3883d8bc2dd966ef93e22cb78ac41171782a698d56e0",
+          "size_bytes": 2495390
         }
       ]
     },
@@ -45,7 +46,8 @@
         {
           "path": "data/data_oos_plus.json",
           "git_blob_sha": "35f422a52317d413b366d7a4dd8fbf6e56aca826",
-          "sha256": "bfcca9ae515623541dc1983c94c4ed7cae9d26b42ae47d74b972e51bb6f7a21f"
+          "sha256": "bfcca9ae515623541dc1983c94c4ed7cae9d26b42ae47d74b972e51bb6f7a21f",
+          "size_bytes": 2509789
         }
       ]
     },
@@ -999,7 +1001,8 @@
         {
           "path": "AnnotatedData/NLU-Data-Home-Domain-Annotated-All.csv",
           "git_blob_sha": "ed024e09ccc3ffc3c10c10626a6f45e4575b936c",
-          "sha256": "5f6dbf6d38fc111217924945ac59c554e0b926d5aa836ecdd0d089d2ca48e1d9"
+          "sha256": "5f6dbf6d38fc111217924945ac59c554e0b926d5aa836ecdd0d089d2ca48e1d9",
+          "size_bytes": 5867439
         }
       ],
       "overlap_audit": {
@@ -1024,7 +1027,8 @@
         {
           "path": "Collected-Original-Data/paraphrases_and_intents_26k_normalised_all.csv",
           "git_blob_sha": "a2cc7e97c5af603fceac7132fcc372424c7e359b",
-          "sha256": "37c373135bd8452d0c161c82c604607c2cb5a2e12d9108a517cb7d760ab10887"
+          "sha256": "37c373135bd8452d0c161c82c604607c2cb5a2e12d9108a517cb7d760ab10887",
+          "size_bytes": 5151481
         }
       ],
       "overlap_audit": {
@@ -1050,12 +1054,15 @@
         {
           "path": "banking_data/train.csv",
           "git_blob_sha": "98e2543cf482d0dca7bfb175ebe35d98efad95be",
-          "sha256": "b06e26ac675513959a63135f11b94ea7786ed02da65db93a5650d8838cbc664b"
+          "sha256": "b06e26ac675513959a63135f11b94ea7786ed02da65db93a5650d8838cbc664b",
+          "size_bytes": 839073
         },
         {
           "path": "banking_data/test.csv",
           "git_blob_sha": "799687a8367359432985b8b13d85b2aaf73f92dd",
-          "sha256": "d12d6e3bc4c3103966ae786dc435913c0c563dfa328f5a3646d0e62cfeeb474d"
+          "sha256": "d12d6e3bc4c3103966ae786dc435913c0c563dfa328f5a3646d0e62cfeeb474d",
+          "size_bytes": 239961,
+          "blob_sha": "799687a8367359432985b8b13d85a2baf73f92dd"
         }
       ],
       "overlap_audit": {
@@ -1090,17 +1097,20 @@
         {
           "path": "dataset/slurp/train.jsonl",
           "git_blob_sha": "c7568b5661ea802c9e41204af3d30ef892dcd5c9",
-          "sha256": "4a05a3de6c7f028aff298c4a90196e6a3fecd1938d96fb1c125d6fd10d5e301e"
+          "sha256": "4a05a3de6c7f028aff298c4a90196e6a3fecd1938d96fb1c125d6fd10d5e301e",
+          "size_bytes": 12745012
         },
         {
           "path": "dataset/slurp/devel.jsonl",
           "git_blob_sha": "de034fadea8caa5a3c08c387b2a750f37737729d",
-          "sha256": "00d346b183ecc2d160853cd3dc20e8ccd207d9e1809cf6e2c05182076bd0ecc9"
+          "sha256": "00d346b183ecc2d160853cd3dc20e8ccd207d9e1809cf6e2c05182076bd0ecc9",
+          "size_bytes": 2221203
         },
         {
           "path": "dataset/slurp/test.jsonl",
           "git_blob_sha": "d98a6962767dd6a03cae20c31d03c7bf7e4c36af",
-          "sha256": "fe3449af69b42fda7163345482556066c35a80f7e552a6d67e212a0e2f0783cc"
+          "sha256": "fe3449af69b42fda7163345482556066c35a80f7e552a6d67e212a0e2f0783cc",
+          "size_bytes": 3267569
         }
       ]
     },
@@ -1398,7 +1408,7 @@
   },
   "hash_audit": {
     "method": "SHA-256 over decoded raw bytes fetched from each exact pinned GitHub commit in base64 mode.",
-    "files_verified": 16,
+    "files_verified": 25,
     "files_still_unhashed": [
       "massive|official S3 release archive"
     ],
@@ -1411,14 +1421,14 @@
       "algorithm": "SHA-1 over Git object bytes: ASCII('blob ' + byte_length + NUL) + raw file bytes.",
       "sha1_abc": "a9993e364706816aba3e25717850c26c9cd0d89d",
       "sha1_vector_pass": true,
-      "files_rechecked": 16,
-      "locally_recomputed_git_blob_sha_matches_github": 16,
-      "sha256_matches_recorded_values": 16,
-      "byte_sizes_match_recorded_values": 16,
+      "files_rechecked": 25,
+      "locally_recomputed_git_blob_sha_matches_github": 25,
+      "sha256_matches_recorded_values": 25,
+      "byte_sizes_match_recorded_values": 25,
       "all_pass": true
     },
     "previous_incorrect_intermediate_hashes_replaced": true,
-    "note": "The earlier intermediate hash pass contained incorrect digests and was superseded. Current 16 SHA-256 values were re-fetched at pinned commits and independently verified by matching locally recomputed Git blob SHA-1 against GitHub's blob SHA for each file."
+    "note": "Raw SHA-256, exact byte size and independently recomputed Git blob SHA-1 were rechecked against exact pinned commits for all 25 listed files: 2 CLINC artifacts, 3 SGD schemas, 2 HWU CSVs, 2 Banking77 CSVs, 3 SLURP text partitions, 6 HINT3 v1 CSVs and 7 Taskmaster-2 domain JSONs. All 25 computed Git blob SHA-1 values match GitHub's returned blob IDs; all 25 SHA-256 values match the registry, and all 25 byte sizes match. MASSIVE official archive remains unhashed."
   },
   "source_overlap_audit": {
     "audit_date": "2026-12-29",
@@ -1649,7 +1659,7 @@
     "intent_inventory_annotated": true
   },
   "rawHashAudit": {
-    "files_verified": 16,
+    "files_verified": 25,
     "all_git_blob_sha_matches": true,
     "all_local_git_blob_sha1_recomputations_match": true,
     "all_sha256_rechecks_match": true,
@@ -1658,6 +1668,17 @@
     "remaining_unhashed_assets": [
       "MASSIVE official S3 release archive: not downloaded; multilingual track remains blocked.",
       "Bavard derived payloads: lineage index only; do not treat as a separate source."
-    ]
+    ],
+    "verified_groups": {
+      "clinc_artifacts": 2,
+      "sgd_schema_files": 3,
+      "hwu_csvs": 2,
+      "banking77_csvs": 2,
+      "slurp_text_partitions": 3,
+      "hint3_v1_csvs": 6,
+      "taskmaster2_domain_jsons": 7
+    },
+    "recheck_method": "Exact commit fetch in base64 mode; decode raw bytes; independently compute SHA-256 and Git blob SHA-1 (blob <byte_length> NUL + bytes); compare to manifest SHA-256, GitHub blob ID and recorded byte size.",
+    "note": "All 25 file-level checks passed on 2026-12-29. No source utterance rows were ingested into AMORPH by this check."
   }
 }
