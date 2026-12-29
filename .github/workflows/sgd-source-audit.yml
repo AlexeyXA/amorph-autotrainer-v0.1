@@ -8,8 +8,11 @@ on:
     paths:
       - "amorph_autotrainer/pinned_source_download.py"
       - "amorph_autotrainer/sgd_audit.py"
+      - "amorph_autotrainer/fingerprint_audit.py"
       - "scripts/audit_sgd_train_only.py"
+      - "scripts/audit_fingerprint_manifest.py"
       - "data/manifests/oos_source_registry.v0.1.json"
+      - "data/manifests/sgd_train_comparison_hashes.v0.1.json"
       - ".github/workflows/sgd-source-audit.yml"
 
 permissions:
@@ -35,6 +38,12 @@ jobs:
       - name: Install package and test dependencies
         run: python -m pip install -e ".[test]"
 
+      - name: Validate hash-only source fingerprints
+        run: |
+          python scripts/audit_fingerprint_manifest.py \\
+            --manifest data/manifests/sgd_train_comparison_hashes.v0.1.json \\
+            --report "$RUNNER_TEMP/sgd-fingerprint-audit.json"
+
       - name: Run pinned SGD train-only source audit
         run: |
           python scripts/audit_sgd_train_only.py \
@@ -46,6 +55,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: sgd-train-only-audit
-          path: ${{ runner.temp }}/sgd-train-only-audit.json
+          path: |
+            ${{ runner.temp }}/sgd-train-only-audit.json
+            ${{ runner.temp }}/sgd-fingerprint-audit.json
           if-no-files-found: error
           retention-days: 7
