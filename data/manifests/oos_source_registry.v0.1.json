@@ -1,0 +1,311 @@
+{
+  "registry_version": "0.1",
+  "created_at": "2026-12-29",
+  "status": "provisional_source_audit",
+  "training_started": false,
+  "ingestion_authorized": false,
+  "main_or_defaults_changed": false,
+  "source_records": [
+    {
+      "id": "clinc150_data_full",
+      "repo": "clinc/oos-eval",
+      "commit": "828f8093932c8fe6ca7936c3d2e52903b1c523de",
+      "license": "pinned LICENSE says CC BY 3.0; UCI catalog says CC BY 4.0; resolve artifact version",
+      "role": "frozen_baseline_reference_only",
+      "statistics": {
+        "in_scope_train": 15000,
+        "oos_train": 100,
+        "classes": 150
+      },
+      "files": [
+        {
+          "path": "data/data_full.json",
+          "git_blob_sha": "7a7b26c5f2dfbbf213f3e67d2dd0727e1af545aa",
+          "sha256": "36923c3705a59e08fe9c3883d8bc2dd966ef93e22cb78ac41171782a698d56e0"
+        }
+      ]
+    },
+    {
+      "id": "clinc150_data_oos_plus",
+      "repo": "clinc/oos-eval",
+      "commit": "828f8093932c8fe6ca7936c3d2e52903b1c523de",
+      "license": "same artifact-level CC BY 3.0 vs catalog CC BY 4.0 discrepancy",
+      "role": "dev_only_same_source_not_independent",
+      "statistics": {
+        "in_scope_train": 15000,
+        "oos_train": 250,
+        "classes": 150
+      },
+      "files": [
+        {
+          "path": "data/data_oos_plus.json",
+          "git_blob_sha": "35f422a52317d413b366d7a4dd8fbf6e56aca826",
+          "sha256": "bfcca9ae515623541dc1983c94c4ed7cae9d26b42ae47d74b972e51bb6f7a21f"
+        }
+      ]
+    },
+    {
+      "id": "sgd",
+      "repo": "google-research-datasets/dstc8-schema-guided-dialogue",
+      "commit": "e852981ae34990f4358979625854259302feaa78",
+      "license": "CC BY-SA 4.0",
+      "role": "candidate_dialogue_source_grouped_by_dialogue_and_service",
+      "statistics": {
+        "train_dialogues": 16142,
+        "dev_dialogues": 2482,
+        "test_dialogues": 4201,
+        "domains": 20,
+        "services": 64,
+        "unique_domain_intents": 47
+      },
+      "files": [
+        {
+          "path": "train/schema.json",
+          "git_blob_sha": "4d5f81f28d15fbbd3d792dd14afc8e46cefb6e4b",
+          "raw_sha256": "not_computed"
+        }
+      ],
+      "split_policy": "Do not use schema union as permission to consume official test utterances."
+    },
+    {
+      "id": "hwu_annotated",
+      "repo": "xliuhw/NLU-Evaluation-Data",
+      "commit": "f6071b496b17d71e6eb43f543af0707f4ff30557",
+      "license": "CC BY 4.0",
+      "role": "blocked_pending_version_reconciliation",
+      "statistics": {
+        "rows": 25716,
+        "observed_intents": 54,
+        "observed_scenarios": 18
+      },
+      "files": [
+        {
+          "path": "AnnotatedData/NLU-Data-Home-Domain-Annotated-All.csv",
+          "git_blob_sha": "ed024e09ccc3ffc3c10c10626a6f45e4575b936c",
+          "sha256": "5f6dbf6d38fc111217924945ac59c554e0b926d5aa836ecdd0d089d2ca48e1d9"
+        }
+      ]
+    },
+    {
+      "id": "hwu_raw_normalised",
+      "repo": "xliuhw/NLU-Evaluation-Data",
+      "commit": "f6071b496b17d71e6eb43f543af0707f4ff30557",
+      "license": "CC BY 4.0",
+      "role": "blocked_separate_version_not_to_merge",
+      "statistics": {
+        "rows": 25590,
+        "observed_intents": 46,
+        "observed_scenarios": 23
+      },
+      "files": [
+        {
+          "path": "Collected-Original-Data/paraphrases_and_intents_26k_normalised_all.csv",
+          "git_blob_sha": "a2cc7e97c5af603fceac7132fcc372424c7e359b",
+          "sha256": "37c373135bd8452d0c161c82c604607c2cb5a2e12d9108a517cb7d760ab10887"
+        }
+      ]
+    },
+    {
+      "id": "banking77",
+      "repo": "PolyAI-LDN/task-specific-datasets",
+      "commit": "57ec275d8078af65b7731c2a98be812d844a6d6b",
+      "license": "CC BY 4.0",
+      "role": "same_domain_fine_grained_crosswalk_not_generic_oos",
+      "statistics": {
+        "train_rows": 10003,
+        "test_rows": 3080,
+        "intents": 77
+      },
+      "files": [
+        {
+          "path": "banking_data/train.csv",
+          "git_blob_sha": "98e2543cf482d0dca7bfb175ebe35d98efad95be",
+          "sha256": "b06e26ac675513959a63135f11b94ea7786ed02da65db93a5650d8838cbc664b"
+        },
+        {
+          "path": "banking_data/test.csv",
+          "git_blob_sha": "799687a8367359432985b8b13d85b2aaf73f92dd",
+          "sha256": "d12d6e3bc4c3103966ae786dc435913c0c563dfa328f5a3646d0e62cfeeb474d"
+        }
+      ]
+    },
+    {
+      "id": "slurp_text",
+      "repo": "pswietojanski/slurp",
+      "commit": "8eb16545762be97ace75334109d73824217311f1",
+      "license": "text CC BY 4.0; audio CC BY-NC 4.0",
+      "role": "candidate_english_source_text_only",
+      "statistics": {
+        "train_rows": 11514,
+        "train_intents": 91,
+        "scenarios": 18,
+        "dev_rows": 2033,
+        "test_rows": 2974
+      },
+      "files": [
+        {
+          "path": "dataset/slurp/train.jsonl",
+          "git_blob_sha": "c7568b5661ea802c9e41204af3d30ef892dcd5c9",
+          "sha256": "4a05a3de6c7f028aff298c4a90196e6a3fecd1938d96fb1c125d6fd10d5e301e"
+        },
+        {
+          "path": "dataset/slurp/devel.jsonl",
+          "git_blob_sha": "de034fadea8caa5a3c08c387b2a750f37737729d",
+          "sha256": "00d346b183ecc2d160853cd3dc20e8ccd207d9e1809cf6e2c05182076bd0ecc9"
+        },
+        {
+          "path": "dataset/slurp/test.jsonl",
+          "git_blob_sha": "d98a6962767dd6a03cae20c31d03c7bf7e4c36af",
+          "sha256": "fe3449af69b42fda7163345482556066c35a80f7e552a6d67e212a0e2f0783cc"
+        }
+      ]
+    },
+    {
+      "id": "massive",
+      "repo": "alexa/massive",
+      "commit": "f966f21846043aabef9b0f974fa7970027f43738",
+      "license": "Dataset NOTICE says CC BY 4.0; repo API SPDX NOASSERTION",
+      "role": "multilingual_track_only_not_independent_english_of_slurp",
+      "statistics": {
+        "utterances": ">1M",
+        "languages": "51 in v1.0; 52 in v1.1",
+        "domains": 18,
+        "intents": 60,
+        "slot_types": 55
+      },
+      "files": [
+        {
+          "path": "official S3 release archive",
+          "raw_sha256": "not_downloaded"
+        }
+      ]
+    },
+    {
+      "id": "hint3_v1",
+      "repo": "hellohaptik/HINT3",
+      "commit": "99965c892ea9a6801a87083d3861b0b04c91a4e7",
+      "license": "ODbL 1.0 database; DBCL 1.0 contents",
+      "role": "candidate_after_license_and_bot_scope_review",
+      "statistics": {
+        "train_rows": 1399,
+        "labels": 108,
+        "bots": 3,
+        "labels_by_bot": {
+          "curekart": 28,
+          "powerplay11": 59,
+          "sofmattress": 21
+        },
+        "test_rows": 2371
+      },
+      "files": [
+        {
+          "path": "dataset/v1/train/curekart_train.csv",
+          "git_blob_sha": "8d088a38683305e9422cbf375233c96102a89ca3",
+          "raw_sha256": "not_computed"
+        },
+        {
+          "path": "dataset/v1/train/powerplay11_train.csv",
+          "git_blob_sha": "660f2d0eff7329a9c6ed2a3bfa362d484a42653b",
+          "raw_sha256": "not_computed"
+        },
+        {
+          "path": "dataset/v1/train/sofmattress_train.csv",
+          "git_blob_sha": "ff0e09c9dfd409c0f930464b0c6e6ba0bdf04a10",
+          "raw_sha256": "not_computed"
+        }
+      ]
+    },
+    {
+      "id": "taskmaster2",
+      "repo": "google-research-datasets/Taskmaster",
+      "commit": "d92cb6af3005f1dc09c39e75e7daf4a04905e00b",
+      "license": "CC BY 4.0",
+      "role": "candidate_dialogue_level_domain_holdout",
+      "statistics": {
+        "dialogs": 17289,
+        "domains": 7,
+        "dialogues_by_domain": {
+          "restaurants": 3276,
+          "food-ordering": 1050,
+          "movies": 3047,
+          "hotels": 2355,
+          "flights": 2481,
+          "music": 1602,
+          "sports": 3478
+        }
+      },
+      "files": [
+        {
+          "path": "TM-2-2020/data/flights.json",
+          "git_blob_sha": "21c0317c583f3533e517a4e500aea7979de9e513",
+          "raw_sha256": "not_computed"
+        },
+        {
+          "path": "TM-2-2020/data/food-ordering.json",
+          "git_blob_sha": "1637d76fc83ad7bd20814f8c11b9462c77af1cfc",
+          "raw_sha256": "not_computed"
+        },
+        {
+          "path": "TM-2-2020/data/hotels.json",
+          "git_blob_sha": "5d68cd83f03a647b16b6c26dc298194b1532b99c",
+          "raw_sha256": "not_computed"
+        },
+        {
+          "path": "TM-2-2020/data/movies.json",
+          "git_blob_sha": "4d0112272ce72d7b954f2a5a2a2b3d077513382c",
+          "raw_sha256": "not_computed"
+        },
+        {
+          "path": "TM-2-2020/data/music.json",
+          "git_blob_sha": "0463a81fec65fe7a708384a1b0f8a29ed4530953",
+          "raw_sha256": "not_computed"
+        },
+        {
+          "path": "TM-2-2020/data/restaurant-search.json",
+          "git_blob_sha": "1a82c985f43d0e2390b1049e279352c6e523ce4c",
+          "raw_sha256": "not_computed"
+        },
+        {
+          "path": "TM-2-2020/data/sports.json",
+          "git_blob_sha": "e61ae729224b24c3ab6c812473396a93c78d8c80",
+          "raw_sha256": "not_computed"
+        }
+      ]
+    },
+    {
+      "id": "bavard_meta",
+      "repo": "bavard-ai/nlu-meta-dataset",
+      "commit": "aaf7081616bfe0e5fd1360c0122ad46802fdd99e",
+      "license": "mixed; inspect upstream source-specific licenses",
+      "role": "lineage_index_only_not_independent",
+      "statistics": {
+        "utterances": 84212,
+        "domains": 78,
+        "intents": 1629
+      }
+    }
+  ],
+  "lineage_warnings": [
+    "CLINC data_oos_plus and data_full share the same in-scope training rows.",
+    "MASSIVE en-US is localized from SLURP and is not an independent English source.",
+    "Bavard contains upstream examples from CLINC, SGD, HINT3, HWU64, MultiWOZ and Taskmaster2.",
+    "The two HWU files have different observed label/domain counts and cannot be merged without reconciliation.",
+    "SGD and Taskmaster-2 require dialogue-level grouping; HINT3 requires bot-level grouping."
+  ],
+  "row_provenance_required": [
+    "source_id",
+    "repository",
+    "commit",
+    "file_path",
+    "git_blob_sha",
+    "raw_file_sha256",
+    "license_id",
+    "original_split",
+    "domain",
+    "intent",
+    "conversation_or_group_id",
+    "transformation_id"
+  ],
+  "mapping_review": "Two independent reviewers required. All initial mappings remain provisional; Grok review is pending.",
+  "frozen_clinc_holdout_reuse_prohibited": true
+}
