@@ -420,6 +420,12 @@ def test_banking_and_taskmaster_exact_overlaps_keep_parent_metrics(sgd_fixture):
     assert taskmaster["user_turns_total"] == 2
     assert taskmaster["unique_normalized_user_texts"] == 2
     assert taskmaster["parent_group"] == "conversation_id; duplicate IDs across domain files remain one parent identity and require adjudication"
+    assert taskmaster["unique_texts_shared_with_sgd_train"] == 1
+    assert taskmaster["taskmaster_user_turn_rows_shared_with_sgd"] == 1
+    assert taskmaster["taskmaster_conversations_affected_by_sgd_overlap"] == 1
+    assert taskmaster["shared_unique_texts_short_generic_heuristic"] == 1
+    assert taskmaster["taskmaster_user_turn_rows_shared_with_sgd_short_generic"] == 1
+    assert taskmaster["taskmaster_user_turn_rows_shared_with_sgd_non_generic"] == 0
 
     # Banking "Hello World" appears as one unique hash in two SGD USER turns.
     assert report["cross_source_exact_matches"]["banking77_train"]["matching_user_turn_rows"] == 2
