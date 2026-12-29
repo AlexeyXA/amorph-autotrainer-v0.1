@@ -653,45 +653,107 @@
   },
   "blockers": [
     "Do not pool CLINC data_full and data_oos_plus as independent data.",
-    "Quarantine 102 SLURP train rows that exactly match CLINC in-scope utterances before OOS use.",
+    "Quarantine 102 SLURP train rows that exactly match CLINC in-scope utterances before assigning any row to OOS.",
+    "Treat HWU NLU Evaluation Data and SLURP text as a shared lineage: 9,917/11,502 and 9,930/11,502 unique SLURP train texts exactly occur in the two pinned HWU variants; do not count them as independent corpora.",
+    "Do not merge the two pinned HWU file variants: only 20,475 unique normalized texts are shared; 211 and 1,149 unique texts are version-specific.",
     "HINT3 original train/test are not a clean independent split: 19 exact shared text strings.",
     "Resolve 15 non-identical Taskmaster records sharing repeated conversation_id values before counting/splitting.",
-    "HINT3 train has 19 distinct rows with exact normalized-text overlap to CLINC in-scope and/or SLURP train (12 CLINC rows, 11 SLURP rows, four row identities in both); most are generic short phrases and require semantic/lineage adjudication, not automatic leakage labeling."
+    "Quarantine or adjudicate HINT3's 19 train rows with exact normalized-text overlap to CLINC in-scope and/or SLURP; most are short generic strings and are not automatic proof of leakage."
   ],
   "not_audited_yet": [
-    "SGD utterance files; schemas only were audited.",
-    "HWU and Banking77 cross-source exact/near-duplicate scans.",
-    "MASSIVE official archive; Bavard derivative row-level lineage."
+    "SGD utterance/dialogue files; only schema inventories are currently pinned and audited.",
+    "Near-duplicate, embedding, paraphrase or semantic-similarity scans for all corpora, including HWU and Banking77.",
+    "MASSIVE official release archive and multilingual exact cross-source scan.",
+    "Bavard derivative row-level lineage and duplicate audit."
   ],
   "no_training_or_tuning": true,
   "audit_corrections": [
     {
-      "item": "HINT3 train cross-source exact-overlap count",
-      "prior_value": 0,
-      "corrected_distinct_rows": 22,
-      "reason": "Independent raw pinned-file recheck found exact normalized-text matches omitted from the original audit aggregation.",
-      "raw_category_counts": {
-        "clinc_in_scope_rows": 12,
-        "slurp_train_rows": 11,
-        "intersection_rows": 1
+      "item": "HINT3 train exact cross-source overlap",
+      "original_count": 0,
+      "intermediate_count": 22,
+      "corrected_distinct_rows": 19,
+      "row_level_counts": {
+        "clinc_in_scope": 12,
+        "slurp_train": 11,
+        "matching_both": 4
       },
-      "semantic_conclusion": "No automatic leakage conclusion; many are common generic phrases."
+      "unique_texts": 18,
+      "note": "12 + 11 - 4 = 19 distinct HINT3 train rows. Exact short phrases are lexical collisions; human lineage/semantic review is still required."
     }
   ],
   "exact_train_rows_matching_clinc_or_slurp_scope": "Distinct HINT3 train rows matching either CLINC in-scope train or SLURP train; CLINC OOS overlap is zero.",
-  "auditCorrections": [
-    {
-      "item": "HINT3 train cross-source exact-overlap row union",
-      "previous_count": 22,
-      "corrected_distinct_rows": 19,
-      "raw_category_counts": {
-        "clinc_in_scope_rows": 12,
-        "slurp_train_rows": 11,
-        "row_identities_in_both": 4
-      },
-      "distinct_normalized_texts": 18,
-      "reason": "The two category counts are row-level counts. Four HINT3 train row identities match both CLINC and SLURP, so the union is 12 + 11 - 4 = 19. An intermediate calculation subtracted only one intersection and was wrong.",
-      "semantic_conclusion": "No automatic leakage conclusion; many are common generic phrases."
-    }
-  ]
+  "hwu_slurp_lineage": {
+    "source_commits": {
+      "hwu": "xliuhw/NLU-Evaluation-Data@f6071b496b17d71e6eb43f543af0707f4ff30557",
+      "slurp": "pswietojanski/slurp@8eb16545762be97ace75334109d73824217311f1"
+    },
+    "normalization": "Unicode NFKC, lowercase, whitespace collapse, trim; punctuation retained.",
+    "comparison_field": "HWU answer_normalised vs SLURP sentence",
+    "slurp_train": {
+      "rows": 11514,
+      "unique_texts": 11502
+    },
+    "annotated_data": {
+      "file": "AnnotatedData/NLU-Data-Home-Domain-Annotated-All.csv",
+      "total_csv_rows": 25716,
+      "rows_with_nonempty_normalized_text": 20818,
+      "unique_normalized_texts": 20686,
+      "within_file_duplicate_groups": 45,
+      "duplicate_excess_rows": 132,
+      "exact_rows_matching_slurp_train": 9926,
+      "unique_exact_texts_matching_slurp_train": 9917,
+      "matching_slurp_unique_text_coverage": 0.8621978786298035
+    },
+    "raw_normalised": {
+      "file": "Collected-Original-Data/paraphrases_and_intents_26k_normalised_all.csv",
+      "total_csv_rows": 25590,
+      "rows_with_nonempty_normalized_text": 25580,
+      "unique_normalized_texts": 21624,
+      "within_file_duplicate_groups": 1624,
+      "duplicate_excess_rows": 3956,
+      "exact_rows_matching_slurp_train": 12184,
+      "unique_exact_texts_matching_slurp_train": 9930,
+      "matching_slurp_unique_text_coverage": 0.8633281168492436
+    },
+    "between_hwu_versions": {
+      "shared_unique_normalized_texts": 20475,
+      "annotated_only_unique_texts": 211,
+      "raw_normalised_only_unique_texts": 1149
+    },
+    "lineage_evidence": {
+      "slurp_emnlp_2020_paper": "https://aclanthology.org/2020.emnlp-main.588.pdf",
+      "slurp_paper_statement": "The paper states its manually annotated prompted text data was released as a text-only NLU benchmark (Liu et al., 2019).",
+      "amazon_science_comparison": "https://www.amazon.science/blog/amazon-releases-51-language-dataset-for-language-understanding",
+      "amazon_science_statement": "The comparison table lists NLU Evaluation Data (Liu et al., 2019) as 25,716 utterances, 18 domains, 54 intents; this matches the pinned HWU AnnotatedData headline counts.",
+      "interpretation": "The high exact-text overlap and primary-source lineage statement show HWU NLU Evaluation Data and SLURP text must not be treated as independent samples. This does not imply every row is a duplicate or that all source annotations are identical."
+    },
+    "disposition": "Treat HWU and SLURP as a shared data lineage; do not pool their row counts as independent evidence. Any eventual sample must preserve source IDs, intent labels, original split and row provenance; exact duplicates must be quarantined or assigned only once."
+  },
+  "banking77_cross_source_exact_audit": {
+    "source_commit": "PolyAI-LDN/task-specific-datasets@57ec275d8078af65b7731c2a98be812d844a6d6b",
+    "normalization": "Unicode NFKC, lowercase, whitespace collapse, trim; punctuation retained.",
+    "train": {
+      "rows": 10003,
+      "unique_texts": 9999,
+      "within_file_duplicate_groups": 4,
+      "duplicate_excess_rows": 4,
+      "exact_rows_matching_clinc_in_scope": 1,
+      "unique_texts_matching_clinc_in_scope": 1,
+      "exact_rows_matching_clinc_oos_train": 0,
+      "exact_rows_matching_slurp_train": 0
+    },
+    "test": {
+      "rows": 3080,
+      "unique_texts": 3079,
+      "within_file_duplicate_groups": 1,
+      "duplicate_excess_rows": 1,
+      "exact_rows_matching_clinc_in_scope": 2,
+      "unique_texts_matching_clinc_in_scope": 2,
+      "exact_rows_matching_clinc_oos_train": 0,
+      "exact_rows_matching_slurp_train": 0
+    },
+    "overlapping_intent": "card_not_working",
+    "disposition": "Only a small exact lexical collision was found against CLINC in-scope train; no exact OOS or SLURP overlap. This does not establish semantic or source independence. The official Banking77 test was inspected and is no longer an untouched holdout for this audit."
+  }
 }
