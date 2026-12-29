@@ -72,7 +72,7 @@ def _load_pins(path: Path) -> dict[tuple[str, str, str, str], dict[str, str]]:
 def _bucket() -> dict[str, Any]:
     return {
         "count": 0, "source_ids": set(), "lineage_ids": set(),
-        "source_splits": set(), "experiment_splits": set(),
+        "source_splits": set(), "experiment_splits": set(), "primary_hashes": set(),
         "samples": [], "intents_by_source": {},
     }
 
@@ -135,6 +135,7 @@ def audit_source_duplicates(
     rows_by_source: Counter[str] = Counter()
     rows_by_original_split: Counter[str] = Counter()
     rows_with_experiment_split = 0
+    source_partition_violations: list[dict[str, Any]] = []
     total = 0
 
     try:
@@ -185,6 +186,36 @@ def audit_source_duplicates(
             if not isinstance(experiment_split, str):
                 raise SourceAuditError(f"Line {line_no}: experiment_split must be a string.")
             experiment_split = experiment_split.strip()
+            source_tokens = set(re.split(r"[^a-z0-9]+", row["original_split"].casefold()))
+            experiment_key = experiment_split.casefold()
+            test_holdout_targets = {
+                "confirmatory", "holdout", "reserved", "source_test",
+                "official_test", "test",
+            }
+            development_tokens = {
+                "dev", "devel", "validation", "valid", "eval", "evaluation",
+                "holdout", "heldout",
+            }
+            if experiment_key and "test" in source_tokens and experiment_key not in test_holdout_targets:
+                source_partition_violations.append({
+                    "line": line_no,
+                    "source_id": row["source_id"],
+                    "file_path": row["file_path"],
+                    "original_split": row["original_split"],
+                    "experiment_split": experiment_split,
+                    "reason": "official_source_test_must_remain_confirmatory_or_reserved",
+                    "row_id": row["row_id"],
+                })
+            elif experiment_key in {"train", "training", "fit"} and source_tokens & development_tokens:
+                source_partition_violations.append({
+                    "line": line_no,
+                    "source_id": row["source_id"],
+                    "file_path": row["file_path"],
+                    "original_split": row["original_split"],
+                    "experiment_split": experiment_split,
+                    "reason": "source_development_or_holdout_partition_cannot_enter_fit",
+                    "row_id": row["row_id"],
+                })
 
             identity = (
                 row["source_id"], row["repository"], row["commit"],
@@ -212,38 +243,62 @@ def audit_source_duplicates(
                 "lineage_id": row["lineage_id"],
                 "experiment_split": experiment_split,
             }
-            _add(primary.setdefault(_digest(primary_text), _bucket()), meta)
-            _add(nfkc.setdefault(_digest(nfkc_text), _bucket()), meta)
+            primary_hash = _digest(primary_text)
+            nfkc_hash = _digest(nfkc_text)
+            primary_bucket = primary.setdefault(primary_hash, _bucket())
+            nfkc_bucket = nfkc.setdefault(nfkc_hash, _bucket())
+            primary_bucket["primary_hashes"].add(primary_hash)
+            nfkc_bucket["primary_hashes"].add(primary_hash)
+            _add(primary_bucket, meta)
+            _add(nfkc_bucket, meta)
 
             rows_by_source[row["source_id"]] += 1
             rows_by_original_split[row["original_split"]] += 1
+            group_key = (row["lineage_id"], row["group_id"])
+            entry = group_splits.setdefault(group_key, {
+                "experiment_splits": set(), "source_splits": set(),
+                "source_ids": set(), "rows": [],
+            })
+            entry["source_splits"].add(row["original_split"])
+            entry["source_ids"].add(row["source_id"])
             if experiment_split:
                 rows_with_experiment_split += 1
-                group_key = (row["lineage_id"], row["group_id"])
-                entry = group_splits.setdefault(group_key, {
-                    "splits": set(), "rows": [],
+                entry["experiment_splits"].add(experiment_split)
+            if len(entry["rows"]) < 10:
+                entry["rows"].append({
+                    "source_id": row["source_id"],
+                    "row_id": row["row_id"],
+                    "file_path": row["file_path"],
+                    "original_split": row["original_split"],
+                    "experiment_split": experiment_split or None,
                 })
-                entry["splits"].add(experiment_split)
-                if len(entry["rows"]) < 10:
-                    entry["rows"].append({
-                        "source_id": row["source_id"],
-                        "row_id": row["row_id"],
-                        "file_path": row["file_path"],
-                        "experiment_split": experiment_split,
-                    })
 
     primary_dups = {k: v for k, v in primary.items() if v["count"] > 1}
     nfkc_dups = {k: v for k, v in nfkc.items() if v["count"] > 1}
+    nfkc_only_dups = {
+        k: v for k, v in nfkc_dups.items() if len(v["primary_hashes"]) > 1
+    }
     ordered_primary = sorted(primary_dups.items(), key=lambda x: (-x[1]["count"], x[0]))
     ordered_nfkc = sorted(nfkc_dups.items(), key=lambda x: (-x[1]["count"], x[0]))
 
     group_conflicts = []
+    original_group_conflicts = []
     for (lineage_id, group_id), entry in sorted(group_splits.items()):
-        if len(entry["splits"]) > 1:
+        if len(entry["experiment_splits"]) > 1:
             group_conflicts.append({
                 "lineage_id": lineage_id,
                 "group_id": group_id,
-                "experiment_splits": sorted(entry["splits"]),
+                "experiment_splits": sorted(entry["experiment_splits"]),
+                "original_splits": sorted(entry["source_splits"]),
+                "rows": entry["rows"],
+            })
+        if len(entry["source_splits"]) > 1:
+            original_group_conflicts.append({
+                "lineage_id": lineage_id,
+                "group_id": group_id,
+                "source_ids": sorted(entry["source_ids"]),
+                "original_splits": sorted(entry["source_splits"]),
+                "experiment_splits": sorted(entry["experiment_splits"]),
                 "rows": entry["rows"],
             })
 
@@ -260,7 +315,7 @@ def audit_source_duplicates(
         experiment_status = "not_assigned"
     elif rows_with_experiment_split != total:
         experiment_status = "partial"
-    elif group_conflicts:
+    elif group_conflicts or original_group_conflicts:
         experiment_status = "leakage_detected"
     else:
         experiment_status = "group_isolation_pass"
@@ -268,10 +323,16 @@ def audit_source_duplicates(
     blockers = []
     if primary_dups:
         blockers.append("exact_duplicates_require_quarantine_or_adjudication")
+    if nfkc_only_dups:
+        blockers.append("unicode_nfkc_compatibility_collisions_require_review")
     if cross_original:
         blockers.append("exact_duplicates_cross_original_source_splits")
     if group_conflicts:
         blockers.append("same_lineage_group_assigned_to_multiple_experiment_splits")
+    if original_group_conflicts:
+        blockers.append("same_lineage_group_spans_multiple_original_source_splits")
+    if source_partition_violations:
+        blockers.append("source_test_or_development_partition_policy_violation")
     if experiment_status != "group_isolation_pass":
         blockers.append("experiment_group_isolation_not_proven")
 
@@ -300,9 +361,14 @@ def audit_source_duplicates(
         "unique_nfkc_text_hashes": len(nfkc),
         "nfkc_duplicate_groups": len(nfkc_dups),
         "nfkc_duplicate_excess_rows": sum(v["count"] - 1 for v in nfkc_dups.values()),
+        "nfkc_compatibility_collision_groups": len(nfkc_only_dups),
         "experiment_split_status": experiment_status,
         "rows_with_experiment_split": rows_with_experiment_split,
         "group_split_conflict_groups": len(group_conflicts),
+        "original_group_split_conflict_groups": len(original_group_conflicts),
+        "source_partition_policy_violation_rows": len(source_partition_violations),
+        "source_partition_policy_violation_preview": source_partition_violations[:100],
+        "original_group_split_conflict_preview": original_group_conflicts[:100],
         "rows_by_source": dict(sorted(rows_by_source.items())),
         "rows_by_original_split": dict(sorted(rows_by_original_split.items())),
         "primary_duplicate_group_preview": [
@@ -311,11 +377,19 @@ def audit_source_duplicates(
         "nfkc_duplicate_group_preview": [
             _serialize(k, v) for k, v in ordered_nfkc[:100]
         ],
+        "nfkc_compatibility_collision_preview": [
+            _serialize(k, v) for k, v in sorted(
+                nfkc_only_dups.items(), key=lambda item: (-item[1]["count"], item[0])
+            )[:100]
+        ],
         "group_split_conflict_preview": group_conflicts[:100],
         "previews_truncated": {
             "primary_duplicate_groups": len(primary_dups) > 100,
             "nfkc_duplicate_groups": len(nfkc_dups) > 100,
+            "nfkc_compatibility_collision_groups": len(nfkc_only_dups) > 100,
             "group_split_conflict_groups": len(group_conflicts) > 100,
+            "original_group_split_conflict_groups": len(original_group_conflicts) > 100,
+            "source_partition_policy_violation_rows": len(source_partition_violations) > 100,
         },
         "no_training_or_mutation_performed": True,
     }
