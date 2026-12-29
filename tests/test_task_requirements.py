@@ -180,3 +180,32 @@ def test_no_task_compliant_candidate_stays_ineligible_but_keeps_diagnostic():
     assert eligible == []
     assert threshold == pytest.approx(0.94)
     assert diagnostic == "higher_macro"
+
+
+
+def test_task_requirement_report_includes_wilson_intervals_and_support_warnings():
+    result = evaluate_task_requirements(
+        np.asarray(["oos"] * 10 + ["billing"] * 10),
+        np.asarray(["oos"] * 7 + ["billing"] * 3 + ["billing"] * 10),
+        min_recall_by_label={"oos": 0.5},
+    )
+    oos = result["metrics_by_label"]["oos"]
+    assert oos["true_support"] == 10
+    assert oos["predicted_support"] == 7
+    assert oos["recall_uncertainty"]["estimate"] == pytest.approx(0.7)
+    assert oos["recall_uncertainty"]["confidence_interval"]["method"] == "wilson_score"
+    assert oos["precision_uncertainty"]["trials"] == 7
+    assert oos["recall_uncertainty"]["support_status"] == "below_reporting_support_floor"
+
+
+def test_task_requirement_precision_uncertainty_is_unknown_when_never_predicted():
+    result = evaluate_task_requirements(
+        np.asarray(["oos", "billing", "billing", "billing"]),
+        np.asarray(["billing", "billing", "billing", "billing"]),
+        min_precision_by_label={"oos": 0.5},
+    )
+    oos = result["metrics_by_label"]["oos"]
+    assert oos["precision"] is None
+    assert oos["precision_uncertainty"]["estimate"] is None
+    assert oos["precision_uncertainty"]["confidence_interval"] is None
+    assert oos["precision_uncertainty"]["support_status"] == "no_denominator"

@@ -1,0 +1,159 @@
+name: CLINC150 frozen OOS confirmatory benchmark
+
+on:
+  push:
+    branches:
+      - research/oos-confirmatory-20261229
+    paths:
+      - "scripts/confirmatory_clinc_oos.py"
+      - "amorph_autotrainer/**"
+      - "tests/**"
+      - ".github/workflows/confirmatory-clinc-oos.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  confirmatory-oos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      HF_HUB_DISABLE_TELEMETRY: "1"
+      TOKENIZERS_PARALLELISM: "false"
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - name: Checkout exact branch commit
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install CPU PyTorch and benchmark dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.0"
+          python -m pip install -e ".[test,embeddings]"
+
+      - name: Run unit tests
+        run: python -m pytest
+
+      - name: Compile package and benchmark script
+        run: python -m compileall -q amorph_autotrainer scripts
+
+      - name: Record benchmark start
+        id: clock
+        run: |
+          echo "started_epoch=$(date +%s)" >> "$GITHUB_OUTPUT"
+          echo "started_utc=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> "$GITHUB_OUTPUT"
+
+      - name: Execute frozen train-only CLINC OOS protocol
+        run: |
+          python scripts/confirmatory_clinc_oos.py \
+            --output-dir benchmark_runs/clinc_oos_confirmatory \
+            --max-runtime-seconds 7200
+
+      - name: Create immutable execution manifest and summary
+        if: always()
+        env:
+          SOURCE_COMMIT: ${{ github.sha }}
+          ACTIONS_RUN_ID: ${{ github.run_id }}
+          ACTIONS_RUN_ATTEMPT: ${{ github.run_attempt }}
+          STARTED_UTC: ${{ steps.clock.outputs.started_utc }}
+          STARTED_EPOCH: ${{ steps.clock.outputs.started_epoch }}
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          import platform
+          import time
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          out = Path("benchmark_runs/clinc_oos_confirmatory")
+          out.mkdir(parents=True, exist_ok=True)
+          result_path = out / "benchmark_result.json"
+          metrics_path = out / "confirmatory_metrics.json"
+          provenance_path = out / "dataset_provenance.json"
+          result = json.loads(result_path.read_text(encoding="utf-8")) if result_path.is_file() else {}
+          provenance = json.loads(provenance_path.read_text(encoding="utf-8")) if provenance_path.is_file() else {}
+          started_raw = os.environ.get("STARTED_EPOCH", "")
+          try:
+              elapsed = max(0, int(time.time()) - int(started_raw)) if started_raw else None
+          except ValueError:
+              elapsed = None
+
+          inventory = []
+          for path in sorted(out.rglob("*.json")):
+              if not path.is_file() or path.name == "execution_manifest.json":
+                  continue
+              # Source cache contains the monolithic upstream JSON with official
+              # validation/test partitions. Never inventory or upload that cache.
+              if "cache" in path.parts or "models--" in path.parts:
+                  continue
+              digest = hashlib.sha256(path.read_bytes()).hexdigest()
+              inventory.append({
+                  "path": str(path),
+                  "size_bytes": path.stat().st_size,
+                  "sha256": digest,
+              })
+
+          manifest = {
+              "status": (
+                  "protocol_or_infrastructure_error" if result.get("error_type")
+                  else "result_written" if result_path.is_file()
+                  else "incomplete_or_failed"
+              ),
+              "benchmark_protocol": "Grok frozen D.1-D.7; train-only holdout",
+              "source_commit": os.environ.get("SOURCE_COMMIT"),
+              "workflow_run_id": os.environ.get("ACTIONS_RUN_ID"),
+              "workflow_run_attempt": os.environ.get("ACTIONS_RUN_ATTEMPT"),
+              "started_at_utc": os.environ.get("STARTED_UTC"),
+              "finished_at_utc": datetime.now(timezone.utc).isoformat(),
+              "elapsed_seconds": elapsed,
+              "python_version": platform.python_version(),
+              "dataset_id": provenance.get("dataset_id"),
+              "dataset_revision": provenance.get("source_revision"),
+              "dataset_source_sha256": provenance.get("source_file_sha256"),
+              "official_test_used": False,
+              "official_validation_used": False,
+              "D_verdict": result.get("D_verdict"),
+              "selected_strategy": result.get("internal_amorph_run", {}).get("selected_strategy"),
+              "business_requirements_passed": result.get("full_path_business_requirements_passed"),
+              "file_inventory_sha256": inventory,
+          }
+          (out / "execution_manifest.json").write_text(
+              json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
+              encoding="utf-8",
+          )
+
+          summary_path = Path(os.environ["GITHUB_STEP_SUMMARY"])
+          with summary_path.open("a", encoding="utf-8") as handle:
+              handle.write("# CLINC150 frozen OOS confirmatory benchmark\n\n")
+              handle.write(f"- Status: {manifest['status']}\n")
+              handle.write(f"- Source commit: {manifest['source_commit']}\n")
+              handle.write(f"- Dataset revision: {manifest['dataset_revision']}\n")
+              handle.write(f"- D verdict: {manifest['D_verdict']}\n")
+              handle.write(f"- Selected strategy: {manifest['selected_strategy']}\n")
+              handle.write(f"- Elapsed seconds: {manifest['elapsed_seconds']}\n\n")
+              handle.write("Official CLINC validation/test partitions were not used by the runner.\n")
+              handle.write("Only aggregate OOS and operational metrics are confirmatory; 320 in-scope examples do not power 150 separate intent claims.\n")
+          PY
+
+      - name: Upload hash-inventoried evidence (no raw text or models)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: amorph-clinc-oos-confirmatory-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            benchmark_runs/clinc_oos_confirmatory/benchmark_result.json
+            benchmark_runs/clinc_oos_confirmatory/confirmatory_metrics.json
+            benchmark_runs/clinc_oos_confirmatory/dataset_provenance.json
+            benchmark_runs/clinc_oos_confirmatory/execution_manifest.json
+            benchmark_runs/clinc_oos_confirmatory/runs/**/*.json
+          if-no-files-found: warn
+          retention-days: 30

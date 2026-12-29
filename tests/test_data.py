@@ -187,3 +187,11 @@ def test_gate_floor_uses_actual_rows_within_a_group_not_group_presence(tmp_path)
     assert gate_counts["b"] >= 5
     assert min(bundle.report["label_rows_by_split"]["validation"].values()) >= 1
     assert min(bundle.report["label_rows_by_split"]["test"].values()) >= 1
+    assert bundle.report["near_duplicate_audit"]["status"] == "skipped_size_limit"
+    warning = bundle.report["near_duplicate_audit"]["warning"]
+    assert "Similarity-based near-duplicate audit was skipped" in warning
+    assert "does not imply that external group-based splitting was skipped" in warning
+    assert "grouped split were skipped" not in warning
+    assert bundle.report["split_method"] == "milp_group_assignment_with_group_column_near_duplicate_audit_skipped"
+    assert bundle.report["group_column_used"] == "account"
+    assert bundle.report["group_split_optimizer"]["solver"] == "scipy.optimize.milp (HiGHS)"
