@@ -1,0 +1,132 @@
+# AMORPH — CLINC150 OOS confirmatory run #1 (2026-12-29)
+
+**Scientific verdict: FAIL under frozen D.1–D.7.**  
+**Workflow execution: SUCCESS.** A green Actions workflow means the benchmark executed and its evidence was saved; it does not override the scientific verdict.
+
+## Immutable run identity
+
+- GitHub Actions run: [#52488216530](https://github.com/AlexeyXA/amorph-autotrainer-v0.1/actions/runs/52488216530)
+- Artifact: [#18130911427](https://github.com/AlexeyXA/amorph-autotrainer-v0.1/actions/runs/52488216530/artifacts/18130911427)
+- Artifact ZIP SHA-256: `961f98d4a795736dc3e00233ab7bab6686b388747645cf857a844973066c5da3`
+- Artifact size: 419,235 bytes
+- Code commit used by the run: `7f65a51082e108326579d97ae937983048ef6be0`
+- Runtime: approximately 88 seconds on GitHub Actions CPU runner
+- Unit tests: **92 passed**
+- Package/script compilation: passed
+- CLI/benchmark execution: passed
+- Artifact contains JSON evidence and nested AMORPH reports, not the raw input CSV or model binary weights.
+
+Primary result inventory (SHA-256 values are also recorded in `execution_manifest.json`):
+
+| Evidence file | SHA-256 |
+|---|---|
+| `benchmark_result.json` | `e2fd83f6de206bf453b63f19afba5bee92de051a9fc38d420c25074b2f9cf3a1` |
+| `confirmatory_metrics.json` | `4fb3a641a66fbe7e7a4321ff780ff795c9d0c33f76beff61535d75a0e98b2224` |
+| `dataset_provenance.json` | `714bec557fec73523f69ebed941338fe2f0efcc861737fac85d0b45e5aa036b3` |
+
+## Data and split checks
+
+Pinned source:
+
+- CLINC150 / UCI, repository revision `828f8093932c8fe6ca7936c3d2e52903b1c523de`.
+- `data_full.json` SHA-256: `36923c3705a59e08fe9c3883d8bc2dd966ef93e22cb78ac41171782a698d56e0`.
+- Extracted official-training rows: 15,000 in-scope + 100 OOS = 15,100.
+- Exact normalized-text audit: 15,100 unique keys, zero duplicates, zero conflicting normalized texts.
+- The runner extracted only `train` and `oos_train` arrays. The pinned source file is a monolithic JSON that also contains official validation/test arrays, but those arrays were not extracted into the runner's train/selection/confirmatory path.
+- Official validation and official test were not used for model selection, threshold tuning, or confirmatory metrics.
+
+Frozen split (seed 42):
+
+| Partition | In-scope | OOS | Total |
+|---|---:|---:|---:|
+| Fit pool | 14,680 | 20 | 14,700 |
+| Confirmatory holdout | 320 | 80 | 400 |
+| Source training rows | 15,000 | 100 | 15,100 |
+
+- Confirmatory OOS prevalence: 20%.
+- Minimum OOS support for D: 50; actual support: 80, so the confirmatory OOS denominator meets the frozen minimum.
+- Exact normalized-text overlap between fit and confirmatory: 0.
+- In-scope holdout classes: 150; each has 2–3 examples (minimum 2, median 2, maximum 3). All 150 are below the descriptive support screen of 30.
+
+The holdout's in-scope portion is stratified approximately evenly across the 150 labels. This is a class-balanced stress sample, not the natural operational distribution of intents. Its FPR and false-rejection count must not be presented as production-weighted estimates without deployment intent weights.
+
+## Internal AMORPH result
+
+AMORPH fitted both requested strategies, `tfidf` and `e5`, using only the 14,700-row fit pool. The selected final strategy was TF-IDF. E5 completed evaluation; it did not fail due to an infrastructure error.
+
+Internal OOS support by split:
+
+| Internal split | OOS rows |
+|---|---:|
+| Train | 7 |
+| Validation | 3 |
+| Acceptance gate | 7 |
+| Internal test | 3 |
+
+Both candidates returned OOS recall 0 on validation (support 3) and acceptance gate (support 7), with zero OOS predictions and undefined precision. Therefore no candidate was task-eligible under the frozen 0.50 recall/0.50 precision floors.
+
+AMORPH result fields:
+
+- `status = task_requirements_not_met`
+- `selected_strategy = tfidf`
+- `business_requirements_passed = false`
+- `acceptance_gate_sufficient = true` (the acceptance gate contained 7 OOS rows, above the configured generic per-class minimum 5)
+- Proof Gate aggregate verdict: `INCONCLUSIVE / SELF_COMPARISON`, because TF-IDF was the selected baseline and no challenger was accepted for comparison.
+- `overall_acceptance_passed = false`
+
+The internal gate was sample-sufficient under its generic row floor, but the OOS support in model training and validation remained very small. The split supports the conclusion that this run demonstrated a mandatory task-floor failure; it does not support a precise estimate of internal OOS generalization.
+
+## Confirmatory results — frozen 80 OOS / 320 in-scope sample
+
+| Metric | TF-IDF | E5 |
+|---|---:|---:|
+| OOS true support | 80 | 80 |
+| Predicted OOS | 0 | 0 |
+| OOS true positives | 0 | 0 |
+| OOS false negatives | 80 | 80 |
+| OOS recall | **0.000** | **0.000** |
+| 95% Wilson CI for OOS recall | [0.000, 0.0458] | [0.000, 0.0458] |
+| OOS precision | undefined (`null`) | undefined (`null`) |
+| OOS F1 | 0.000 | 0.000 |
+| In-scope false OOS predictions | 0 / 320 | 0 / 320 |
+| In-scope FPR | 0.000 | 0.000 |
+| 95% Wilson CI for in-scope FPR | [0.000, 0.01186] | [0.000, 0.01186] |
+| False OOS rejections per 1,000 in-scope examples (observed) | 0 | 0 |
+| Frozen primary recall/precision floors | FAIL | FAIL |
+
+**Interpretation:** zero FPR here is not evidence of a good OOS detector. Both models made zero OOS predictions and missed all 80 OOS examples. They achieved zero false OOS rejections by never rejecting any input as OOS. OOS precision is undefined because no OOS labels were predicted; it is not a measured zero.
+
+### Coverage / abstention at fixed maximum-probability thresholds
+
+| Max confidence threshold | TF-IDF coverage | TF-IDF abstention | TF-IDF selective accuracy | E5 coverage | E5 abstention |
+|---:|---:|---:|---:|---:|---:|
+| 0.50 | 34.5% | 65.5% | 97.10% | 0% | 100% |
+| 0.60 | 23.0% | 77.0% | 98.91% | 0% | 100% |
+| 0.70 | 15.0% | 85.0% | 100% | 0% | 100% |
+| 0.80 | 9.5% | 90.5% | 100% | 0% | 100% |
+| 0.90 | 1.0% | 99.0% | 100% | 0% | 100% |
+| 0.95 | 0% | 100% | undefined | 0% | 100% |
+
+OOS rejection recall remained 0 at all points. The very high selective accuracy of TF-IDF at high thresholds is accompanied by extreme abstention and is not an OOS-detection success. E5 had no examples at or above the 0.50 max-confidence threshold.
+
+`predict_proba` has not been independently calibrated. The fixed sweep is a report-only ranking diagnostic, not a calibrated selective-classification policy; thresholds were not chosen on this confirmatory holdout.
+
+## Decision against frozen D
+
+**D = FAIL.**
+
+Reason: the final selected strategy failed the mandatory OOS recall/precision contract both on AMORPH's internal validation/acceptance-gate path and on the untouched confirmatory holdout. The confirmatory holdout had 80 OOS examples, above the frozen minimum of 50. The result is not INCONCLUSIVE due to missing E5: E5 was fitted and evaluated, and it also predicted zero OOS examples.
+
+This failure is evidence about the tested AMORPH training/selection path under the frozen protocol. It does not show that TF-IDF/E5 are universally incapable of OOS detection, nor does it test an open-world OOD detector.
+
+## Scientific limitations and next experiment
+
+1. **Train OOS support is a bottleneck.** After reserving 80 OOS examples for confirmation, only 20 remain in fit pool; the internal splitter allocated 7 to training, 3 to validation, 7 to acceptance gate, and 3 to internal test. OOS training support of 7 is insufficiently robust for model development.
+2. **The holdout is not operationally representative for in-scope intents.** It is approximately class-balanced with 2–3 examples per intent. It cannot provide reliable per-intent intervals or a production-weighted in-scope FPR. A later evaluation needs a predeclared representative intent mix, with sufficient support for each operationally important class.
+3. **Both models have a degenerate OOS operating point.** They never predict OOS. A useful next method must address OOS-positive recall while controlling false OOS rejections and abstention, but no threshold should be tuned on this already-used confirmatory holdout.
+4. **No semantic near-duplicate guarantee.** Exact normalized duplicates were absent and split groups are hash-based, but AMORPH's near-duplicate audit was skipped above its row cap. Semantic or high-similarity leakage is not ruled out.
+5. **No owner-domain evidence.** The run does not establish production readiness, user intent prevalence, acceptable false-rejection burden, or cost savings.
+
+The next development step should not lower the frozen 0.50 floors or reuse this holdout for tuning. It should increase independent OOS training/validation material, design a representative operational in-scope sample and predeclare acceptable false-OOS burden/coverage. A fresh untouched holdout (or independent OOS dataset) is then required for the next confirmatory claim.
+
+**No project defaults were changed, nothing was merged, and Issue #28 remains open.**
