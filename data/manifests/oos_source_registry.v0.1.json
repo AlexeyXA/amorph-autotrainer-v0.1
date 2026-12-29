@@ -480,12 +480,28 @@
     ]
   },
   "hash_audit": {
-    "method": "SHA-256 over decoded raw bytes downloaded from each exact pinned GitHub commit via the base64 contents endpoint. Implementation validated against SHA-256('abc') and the pre-existing CLINC data_full SHA-256.",
+    "method": "SHA-256 over decoded raw bytes fetched from each exact pinned GitHub commit in base64 mode.",
     "files_verified": 16,
     "files_still_unhashed": [
       "massive|official S3 release archive"
     ],
-    "previous_incorrect_hash_values_replaced": true
+    "validation_vectors": {
+      "sha256_abc": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+      "sha256_clinc_data_full": "36923c3705a59e08fe9c3883d8bc2dd966ef93e22cb78ac41171782a698d56e0",
+      "both_pass": true
+    },
+    "independent_git_blob_crosscheck": {
+      "algorithm": "SHA-1 over Git object bytes: ASCII('blob ' + byte_length + NUL) + raw file bytes.",
+      "sha1_abc": "a9993e364706816aba3e25717850c26c9cd0d89d",
+      "sha1_vector_pass": true,
+      "files_rechecked": 16,
+      "locally_recomputed_git_blob_sha_matches_github": 16,
+      "sha256_matches_recorded_values": 16,
+      "byte_sizes_match_recorded_values": 16,
+      "all_pass": true
+    },
+    "previous_incorrect_intermediate_hashes_replaced": true,
+    "note": "The earlier intermediate hash pass contained incorrect digests and was superseded. Current 16 SHA-256 values were re-fetched at pinned commits and independently verified by matching locally recomputed Git blob SHA-1 against GitHub's blob SHA for each file."
   },
   "source_overlap_audit": {
     "audit_date": "2026-12-29",
@@ -553,5 +569,17 @@
     "report_markdown": "docs/OOS_MULTISOURCE_DUPLICATE_AUDIT_2026-12-29.md",
     "machine_readable": "data/manifests/oos_duplicate_audit.v0.1.json",
     "intent_inventory_annotated": true
+  },
+  "rawHashAudit": {
+    "files_verified": 16,
+    "all_git_blob_sha_matches": true,
+    "all_local_git_blob_sha1_recomputations_match": true,
+    "all_sha256_rechecks_match": true,
+    "all_byte_size_rechecks_match": true,
+    "recheck_date": "2026-12-29",
+    "remaining_unhashed_assets": [
+      "MASSIVE official S3 release archive: not downloaded; multilingual track remains blocked.",
+      "Bavard derived payloads: lineage index only; do not treat as a separate source."
+    ]
   }
 }
