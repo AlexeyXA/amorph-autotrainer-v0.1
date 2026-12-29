@@ -18,7 +18,7 @@ The CLINC150 confirmatory experiment in PR #33 remains a frozen D=FAIL. This reg
 | HWU family — AnnotatedData | xliuhw/NLU-Evaluation-Data@f6071b496b17d71e6eb43f543af0707f4ff30557 | 25,716 rows; 54 observed intent labels; 18 scenarios | CC BY 4.0 | Blocked: does not match published 64-intent / 21-domain summary |
 | HWU family — raw normalised file | same revision | 25,590 rows; 46 observed labels; 23 scenarios | CC BY 4.0 | Separate artifact/version; do not merge with AnnotatedData |
 | Banking77 | PolyAI-LDN/task-specific-datasets@57ec275d8078af65b7731c2a98be812d844a6d6b | 10,003 train rows; 3,080 test rows; 77 labels | CC BY 4.0 | Same-domain fine-grained crosswalk; not generic OOS |
-| SLURP text | pzwietojanski/slurp@8eb16545762be97ace75334109d73824217311f1 | 11,514 train rows; 91 serialized intents; 18 scenarios | Text CC BY 4.0; audio CC BY-NC 4.0 | Candidate English source; use text only |
+| SLURP text | pswietojanski/slurp@8eb16545762be97ace75334109d73824217311f1 | 11,514 train rows; 91 serialized intents; 18 scenarios | Text CC BY 4.0; audio CC BY-NC 4.0 | Candidate English source; use text only |
 | MASSIVE | alexa/massive@f966f21846043aabef9b0f974fa7970027f43738 | >1M utterances; 51/52 languages; 18 domains; 60 intents | Dataset NOTICE says CC BY 4.0 | Multilingual track only; English is SLURP-derived |
 | HINT3 v1 | hellohaptik/HINT3@99965c892ea9a6801a87083d3861b0b04c91a4e7 | 1,399 train rows; 108 bot-scoped labels across 3 bots | ODbL 1.0 / DBCL 1.0 | Candidate after license and bot-level mapping review |
 | Taskmaster-2 | google-research-datasets/Taskmaster@d92cb6af3005f1dc09c39e75e7daf4a04905e00b | 17,289 dialogs; 7 domains | CC BY 4.0 | Dialogue-level candidate; preserve conversation IDs |
