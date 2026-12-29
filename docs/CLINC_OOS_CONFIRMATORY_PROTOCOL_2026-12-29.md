@@ -13,14 +13,14 @@ This is a closed-set CLINC experiment: the label `oos` is a known 151st class. I
 
 ## Data boundary and provenance
 
-The runner fetches only the pinned `data_full.json` source revision:
+The runner fetches the pinned monolithic `data_full.json` source file (the file itself contains multiple official splits):
 
 - Repository revision: `clinc/oos-eval@828f8093932c8fe6ca7936c3d2e52903b1c523de`.
 - Source file: `data/data_full.json`.
 - Expected SHA-256: `36923c3705a59e08fe9c3883d8bc2dd966ef93e22cb78ac41171782a698d56e0`.
 - Dataset card: [UCI CLINC150](https://archive.ics.uci.edu/dataset/570/clinc150), licence stated there as CC BY 4.0.
 
-Only the JSON arrays `train` and `oos_train` enter the experiment. The runner does not use the official `val`, `oos_val`, `test`, or `oos_test` arrays. The already-inspected official test remains report-only and is not read by this runner.
+Only the JSON arrays `train` and `oos_train` are extracted and passed into the experiment. The source JSON also contains `val`, `oos_val`, `test`, and `oos_test`; those arrays are not extracted, evaluated, or used for model selection. Because the upstream source is a single JSON file, its bytes are downloaded and parsed as one document, but only the two training arrays are indexed by the runner. The already-inspected official test remains report-only.
 
 The runner fails closed unless the training arrays contain exactly 15,000 in-scope rows over 150 labels and 100 OOS rows. This count assertion is intentional: it prevents accidental use of the inconsistent historical split description in Grok's previous local execution report (which recorded 14,850 fit rows plus 170 fit OOS rows, numbers that do not reconcile with the frozen source count and 400-row confirmatory sample).
 
@@ -43,7 +43,7 @@ The primary confirmatory holdout is fixed before model fitting:
 - Exact normalized text must not overlap between fit pool and confirmatory holdout.
 - Each normalized text hash is passed as AMORPH's `group_id` for its internal four-way split.
 
-The 320 in-scope rows give each of 150 intents only about two or three confirmatory examples. They can support an aggregate in-scope false-positive estimate, but they do **not** power 150 separate intent-performance claims. The report therefore provides per-label intervals and explicit support warnings; it must not present them as precise class-level evidence.
+The 320 in-scope rows are stratified approximately evenly across 150 intents (roughly two or three per intent). This is an explicit class-balanced weighting policy, not an observed production intent mix. It supports a stress-test estimate under that policy, but it does **not** power 150 separate intent-performance claims or establish the natural in-scope false-positive rate in deployment. The report therefore provides per-label intervals and explicit support warnings; it must not present them as precise class-level evidence. A measured deployment intent mix would be needed for production-weighted FPR/PPV.
 
 ## AMORPH fit and selection
 
@@ -104,7 +104,7 @@ No in-scope false-positive acceptance floor is being invented here. The data rep
 
 ## Near-duplicate and group limitations
 
-CLINC has no native customer, session, or source-group ID. The runner uses hashes of normalized utterances as group IDs and prevents exact normalized-text overlap across the confirmatory/fit boundary and AMORPH's internal splits.
+CLINC has no native customer, session, or source-group ID. The runner uses hashes of normalized utterances as group IDs and prevents exact normalized-text overlap across the confirmatory/fit boundary and AMORPH's internal splits. Only 20 OOS examples remain in the fit pool after the frozen holdout; the internal four-way split can allocate at most 13 to model training because validation, gate and internal test also need OOS support. The exact support assigned to each internal split is recorded in the result.
 
 The AMORPH near-duplicate heuristic is intentionally skipped above its row cap in this run. Semantic or high-similarity near-duplicate leakage is therefore **not** ruled out. This is recorded as a limitation, not described as group-safe semantic generalization.
 
