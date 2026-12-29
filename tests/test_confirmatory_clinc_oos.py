@@ -11,6 +11,7 @@ from scripts.confirmatory_clinc_oos import (
     binary_oos_metrics,
     confidence_coverage_curve,
     evaluate_confirmatory_verdict,
+    extract_label_support_by_split,
     extract_oos_support_by_split,
     make_frozen_split,
     projected_precision_at_prevalence,
@@ -112,6 +113,12 @@ def test_confirmatory_verdict_fails_internal_business_rejection_even_if_gate_und
     )
     assert result["verdict"] == "FAIL"
     assert result["internal_business_requirements_passed"] is False
+    assert result["confirmatory_primary_pass"] is False
+    assert result["confirmatory_primary_assessment_status"] == "FAIL"
+    assert result["failure_reasons"] == [
+        "internal_validation_or_acceptance_gate_requirement_failure",
+        "selected_strategy_confirmatory_primary_floor_failure",
+    ]
 
 
 def test_confirmatory_verdict_is_inconclusive_for_unknown_internal_gate():
@@ -162,6 +169,51 @@ def test_confirmatory_verdict_passes_predeclared_baseline_fallback():
     )
     assert result["verdict"] == "PASS"
     assert result["selected_strategy"] == "tfidf"
+
+
+
+
+def test_confirmatory_primary_failure_is_fail_even_when_internal_gate_is_unknown():
+    result = evaluate_confirmatory_verdict(
+        training_result={
+            "business_requirements_passed": None,
+            "acceptance_gate_sufficient": False,
+            "selected_strategy": "tfidf",
+        },
+        model_metrics={
+            "tfidf": {
+                "primary_confirmatory_sample": {
+                    "primary_point_estimate_pass": False,
+                    "oos_recall": 0.0,
+                    "oos_precision": None,
+                }
+            },
+            "e5": {"primary_confirmatory_sample": {"primary_point_estimate_pass": False}},
+        },
+        oos_support=80,
+    )
+    assert result["verdict"] == "FAIL"
+    assert result["confirmatory_primary_pass"] is False
+    assert result["confirmatory_support_sufficient"] is True
+    assert result["failure_reasons"] == [
+        "selected_strategy_confirmatory_primary_floor_failure"
+    ]
+
+
+def test_extract_label_support_by_split_uses_actual_train_partition_not_fit_pool():
+    report = {
+        "label_rows_by_split": {
+            "train": {"oos": 7, "billing": 100},
+            "validation": {"oos": 3, "billing": 30},
+            "acceptance_gate": {"oos": 7, "billing": 40},
+            "test": {"oos": 3, "billing": 25},
+        }
+    }
+    assert extract_label_support_by_split(report, "train") == {
+        "oos": 7,
+        "billing": 100,
+    }
+    assert extract_label_support_by_split(report, "fit_pool") == {}
 
 
 
