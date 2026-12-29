@@ -11,6 +11,7 @@ from amorph_autotrainer.canonical_export import (
     CanonicalExportError,
     ExportAuthorizationError,
     export_canonical_rows,
+    preflight_export_authorization,
 )
 
 
@@ -28,7 +29,6 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--source-root",
-        required=True,
         help="Directory containing <source_id>/<pinned-relative-path> files.",
     )
     parser.add_argument(
@@ -39,10 +39,25 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--output",
-        required=True,
         help="New canonical JSONL output path. Existing paths are never overwritten.",
     )
+    parser.add_argument(
+        "--preflight",
+        action="store_true",
+        help="Inspect global and per-source approvals without reading source files or writing JSONL.",
+    )
     args = parser.parse_args(argv)
+    if args.preflight:
+        try:
+            summary = preflight_export_authorization(args.manifest, args.source)
+        except CanonicalExportError as exc:
+            print(json.dumps({"preflight_status": "invalid_input", "reason": str(exc)}, indent=2))
+            return 2
+        print(json.dumps(summary, ensure_ascii=False, indent=2, sort_keys=True))
+        return 0 if summary["can_export"] else 3
+
+    if not args.source_root or not args.output:
+        parser.error("--source-root and --output are required unless --preflight is used")
     try:
         summary = export_canonical_rows(
             args.manifest,
