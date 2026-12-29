@@ -101,6 +101,15 @@ def _authorize(manifest: dict[str, Any], source_ids: list[str]) -> dict[str, dic
         source = sources.get(source_id)
         if source is None:
             raise CanonicalExportError(f"Source registry has no source id {source_id!r}.")
+        repository = source.get("repo")
+        commit = source.get("commit")
+        if (
+            not isinstance(repository, str)
+            or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository)
+            or not isinstance(commit, str)
+            or not _SHA1.fullmatch(commit)
+        ):
+            raise CanonicalExportError(f"Source {source_id} has invalid repository/commit pins.")
         if source.get("export_authorized") is not True:
             raise ExportAuthorizationError(
                 f"Export blocked: {source_id} lacks export_authorized=true."
