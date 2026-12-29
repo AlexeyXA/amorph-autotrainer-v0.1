@@ -111,6 +111,24 @@ The run parsed 16,142 dialogues and 164,982 USER turns. All 16,142 dialogue IDs 
 
 The train partition included 26/26 schema services and 16/16 schema domains. It observed 52 of the 53 declared service-intent pairs and 37 of the 38 declared domain-intent pairs. The schema pair Movies_1::BuyMovieTickets was not observed in the train USER-turn INFORM_INTENT actions; this is a train-partition observation, not proof that the intent is absent from dev/test. The report contains no raw utterance text.
 
+## Canonical source-row exporter (authorization-gated)
+
+\`amorph_autotrainer/canonical_export.py\`, \`scripts/export_canonical_rows.py\` and \`tests/test_canonical_export.py\` add the next controlled export stage. This is a utility implementation only; it has **not** been run against the real datasets and no canonical utterance JSONL has been generated.
+
+The exporter fails closed before touching source files or creating an output directory unless all of the following hold:
+
+1. Top-level \`ingestion_authorized\` is explicitly \`true\`.
+2. Top-level \`training_started\` is explicitly \`false\`.
+3. Every requested source record has \`export_authorized: true\` and \`license_review_status: "approved"\`.
+4. Each selected file is pinned by exact repository commit, Git blob SHA-1, raw SHA-256 and byte size; all four are verified before parsing.
+5. The selected source has a reviewed adapter and explicit train/source-partition policy.
+
+Supported adapter contracts are deliberately limited: CLINC150 \`data_full\` train + \`oos_train\`; Banking77 train only; SLURP text train only; HINT3 v1 train CSVs with bot identity kept as the indivisible parent group; SGD train only with \`dialogue_id\` as parent group and USER turns only; Taskmaster-2 domain files with \`conversation_id\` as parent group and USER turns only. HWU is intentionally withheld pending reconciliation of the two pinned file variants and its shared lineage with SLURP. CLINC \`data_oos_plus\` is not exported because it overlaps \`data_full\`; MASSIVE has no pinned official payload; Bavard is a derivative lineage index rather than an independent source.
+
+The canonical JSONL carries source ID/repository/commit/file hash/license, original source partition, source domain and intent, unique row ID, namespaced group ID, lineage ID and utterance text. Grouping policy: SGD = dialogue; Taskmaster-2 = conversation; HINT3 = bot; CLINC, Banking77 and SLURP use stable row/sample IDs, with SLURP and future HWU rows sharing the same lineage namespace. An export is written to a temporary file then atomically renamed; existing output paths are never overwritten. Raw text is necessarily present in an authorized canonical export, so such files must remain controlled and must not be published as audit artifacts.
+
+**Current authorization remains blocked.** The authoritative registry still has \`ingestion_authorized: false\`; selected source records also lack explicit per-source export approval. The exporter has only synthetic test coverage. Do not change these flags merely to run it: license adjudication and owner approval must precede any real export.
+
 ## Run
 
 \`\`\`bash
