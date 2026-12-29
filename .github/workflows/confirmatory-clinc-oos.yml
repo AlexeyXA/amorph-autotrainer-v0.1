@@ -88,13 +88,11 @@ jobs:
               elapsed = None
 
           inventory = []
-          allowed_roots = [result_path, metrics_path, provenance_path]
-          for path in sorted(out.rglob("*")):
+          for path in sorted(out.rglob("*.json")):
               if not path.is_file() or path.name == "execution_manifest.json":
                   continue
-              # Never upload raw CSVs, source cache, model weights, or binary model artifacts.
-              if path.suffix.lower() in {".csv", ".joblib", ".bin", ".pt", ".safetensors"}:
-                  continue
+              # Source cache contains the monolithic upstream JSON with official
+              # validation/test partitions. Never inventory or upload that cache.
               if "cache" in path.parts or "models--" in path.parts:
                   continue
               digest = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -105,7 +103,11 @@ jobs:
               })
 
           manifest = {
-              "status": "result_written" if result_path.is_file() else "incomplete_or_failed",
+              "status": (
+                  "protocol_or_infrastructure_error" if result.get("error_type")
+                  else "result_written" if result_path.is_file()
+                  else "incomplete_or_failed"
+              ),
               "benchmark_protocol": "Grok frozen D.1-D.7; train-only holdout",
               "source_commit": os.environ.get("SOURCE_COMMIT"),
               "workflow_run_id": os.environ.get("ACTIONS_RUN_ID"),
@@ -152,12 +154,6 @@ jobs:
             benchmark_runs/clinc_oos_confirmatory/confirmatory_metrics.json
             benchmark_runs/clinc_oos_confirmatory/dataset_provenance.json
             benchmark_runs/clinc_oos_confirmatory/execution_manifest.json
-            benchmark_runs/clinc_oos_confirmatory/runs/**/report.json
-            benchmark_runs/clinc_oos_confirmatory/runs/**/manifest.json
-            benchmark_runs/clinc_oos_confirmatory/runs/**/data_report.json
-            benchmark_runs/clinc_oos_confirmatory/runs/**/proofgate/*.json
-            benchmark_runs/clinc_oos_confirmatory/runs/**/candidates/*/validation_metrics.json
-            benchmark_runs/clinc_oos_confirmatory/runs/**/candidates/*/task_requirements_validation.json
-            benchmark_runs/clinc_oos_confirmatory/runs/**/candidates/*/strategy.json
+            benchmark_runs/clinc_oos_confirmatory/runs/**/*.json
           if-no-files-found: warn
           retention-days: 30
