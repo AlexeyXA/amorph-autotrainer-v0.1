@@ -107,7 +107,13 @@
           "git_blob_sha": "ed024e09ccc3ffc3c10c10626a6f45e4575b936c",
           "sha256": "5f6dbf6d38fc111217924945ac59c554e0b926d5aa836ecdd0d089d2ca48e1d9"
         }
-      ]
+      ],
+      "overlap_audit": {
+        "unique_normalized_texts": 20686,
+        "exact_matches_to_slurp_train_rows": 9926,
+        "exact_matches_to_slurp_train_unique_texts": 9917,
+        "role_note": "Part of a shared text lineage with SLURP; do not treat as an independent OOS corpus."
+      }
     },
     {
       "id": "hwu_raw_normalised",
@@ -126,7 +132,14 @@
           "git_blob_sha": "a2cc7e97c5af603fceac7132fcc372424c7e359b",
           "sha256": "37c373135bd8452d0c161c82c604607c2cb5a2e12d9108a517cb7d760ab10887"
         }
-      ]
+      ],
+      "overlap_audit": {
+        "rows_with_nonempty_normalized_text": 25580,
+        "unique_normalized_texts": 21624,
+        "exact_matches_to_slurp_train_rows": 12184,
+        "exact_matches_to_slurp_train_unique_texts": 9930,
+        "role_note": "Separate HWU version; strong exact overlap with SLURP; keep separate from AnnotatedData and do not count as independent evidence."
+      }
     },
     {
       "id": "banking77",
@@ -150,7 +163,16 @@
           "git_blob_sha": "799687a8367359432985b8b13d85b2aaf73f92dd",
           "sha256": "d12d6e3bc4c3103966ae786dc435913c0c563dfa328f5a3646d0e62cfeeb474d"
         }
-      ]
+      ],
+      "overlap_audit": {
+        "train_clinc_in_scope_exact_rows": 1,
+        "train_clinc_oos_exact_rows": 0,
+        "train_slurp_exact_rows": 0,
+        "test_clinc_in_scope_exact_rows": 2,
+        "test_clinc_oos_exact_rows": 0,
+        "test_slurp_exact_rows": 0,
+        "role_note": "Small exact lexical overlap only; Banking77 is not wholesale OOS."
+      }
     },
     {
       "id": "slurp_text",
@@ -417,7 +439,8 @@
     "Bavard contains upstream examples from CLINC, SGD, HINT3, HWU64, MultiWOZ and Taskmaster2.",
     "The two HWU files have different observed label/domain counts and cannot be merged without reconciliation.",
     "SGD and Taskmaster-2 require dialogue-level grouping; HINT3 requires bot-level grouping.",
-    "Bavard bundles source subsets that differ materially from upstream full releases: SGD 57,582 utterances; HINT3 1,736; HWU64 4,740; Taskmaster2 3,908. These are not full source counts. Bavard's Taskmaster2 derivative license table says CC BY-SA 4.0 while the primary Taskmaster-2 README says CC BY 4.0."
+    "Bavard bundles source subsets that differ materially from upstream full releases: SGD 57,582 utterances; HINT3 1,736; HWU64 4,740; Taskmaster2 3,908. These are not full source counts. Bavard's Taskmaster2 derivative license table says CC BY-SA 4.0 while the primary Taskmaster-2 README says CC BY 4.0.",
+    "HWU NLU Evaluation Data (Liu et al. 2019) and SLURP text share source lineage: the SLURP paper says its prompted text data was released as the text-only NLU Evaluation Data benchmark; pinned files show 9,917 unique AnnotatedData and 9,930 unique raw-normalised utterances matching SLURP train."
   ],
   "row_provenance_required": [
     "source_id",
@@ -523,6 +546,51 @@
         "clinc_in_scope_exact_match_rows": 102,
         "affected_slurp_intents": 26,
         "clinc_oos_train_exact_match_rows": 0
+      },
+      "hwu_slurp_lineage": {
+        "annotated_data": {
+          "rows_with_text": 20818,
+          "unique_texts": 20686,
+          "exact_match_rows_to_slurp": 9926,
+          "unique_exact_match_texts": 9917
+        },
+        "raw_normalised": {
+          "rows_with_text": 25580,
+          "unique_texts": 21624,
+          "exact_match_rows_to_slurp": 12184,
+          "unique_exact_match_texts": 9930
+        },
+        "slurp_train": {
+          "rows": 11514,
+          "unique_texts": 11502
+        },
+        "between_hwu_versions": {
+          "shared_unique_texts": 20475,
+          "annotated_only": 211,
+          "raw_normalised_only": 1149
+        },
+        "interpretation": "These are linked source artifacts, not independent samples."
+      },
+      "banking77": {
+        "train": {
+          "rows": 10003,
+          "unique_texts": 9999,
+          "within_source_duplicate_groups": 4,
+          "duplicate_excess_rows": 4,
+          "clinc_in_scope_exact_rows": 1,
+          "clinc_oos_exact_rows": 0,
+          "slurp_exact_rows": 0
+        },
+        "test": {
+          "rows": 3080,
+          "unique_texts": 3079,
+          "within_source_duplicate_groups": 1,
+          "duplicate_excess_rows": 1,
+          "clinc_in_scope_exact_rows": 2,
+          "clinc_oos_exact_rows": 0,
+          "slurp_exact_rows": 0
+        },
+        "note": "Test split was inspected for exact overlap and is no longer an untouched holdout."
       },
       "hint3": {
         "train_rows": 1399,
@@ -667,15 +735,16 @@
       }
     },
     "not_audited_yet": [
-      "SGD utterance files (schema files only were pinned/read)",
-      "HWU utterance CSV cross-corpus duplicates",
-      "Banking77 cross-corpus duplicates",
-      "MASSIVE official release archive",
-      "Bavard derivative row-level lineage and duplicate audit"
+      "SGD utterance/dialogue files (only schemas audited).",
+      "Near-duplicate/semantic/paraphrase scans for all corpora.",
+      "MASSIVE official archive and multilingual exact cross-source scan.",
+      "Bavard derivative row-level lineage and duplicate audit."
     ],
     "restrictions": [
       "Do not use source domain alone as ground-truth OOS.",
       "Do not merge CLINC data_full and data_oos_plus as independent data.",
+      "Do not count HWU and SLURP as independent corpora; preserve source lineage and quarantine exact collisions.",
+      "Keep the two HWU source files separate; their versions differ and must not be merged without reconciliation.",
       "Exclude or quarantine SLURP rows with exact CLINC in-scope collisions before any OOS pool.",
       "Keep HINT3 original splits separate; 19 exact train/test text collisions mean its test split is not a clean independent holdout.",
       "Resolve duplicate Taskmaster conversation_id variants before counting or splitting; retain conversation_id as indivisible group.",
@@ -683,13 +752,7 @@
     ],
     "report_markdown": "docs/OOS_MULTISOURCE_DUPLICATE_AUDIT_2026-12-29.md",
     "machine_readable": "data/manifests/oos_duplicate_audit.v0.1.json",
-    "intent_inventory_annotated": true,
-    "recheck_status": {
-      "hint3_train_cross_source_exact_overlap": "corrected after independent row-level recheck",
-      "corrected_distinct_hint3_train_rows": 19,
-      "original_zero_count_superseded": true,
-      "intermediate_22_count_superseded": true
-    }
+    "intent_inventory_annotated": true
   },
   "rawHashAudit": {
     "files_verified": 16,
