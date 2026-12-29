@@ -494,8 +494,57 @@ def _hint3_rows(
         )
 
 
+def _parse_sgd_train_schema(raw: bytes) -> tuple[set[str], set[tuple[str, str]]]:
+    try:
+        payload = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise CanonicalExportError(f"Invalid SGD train schema JSON: {exc}") from exc
+    if not isinstance(payload, list) or not payload:
+        raise CanonicalExportError("SGD train schema root must be a non-empty list.")
+
+    services: set[str] = set()
+    service_intents: set[tuple[str, str]] = set()
+    for service_index, entry in enumerate(payload):
+        if not isinstance(entry, dict):
+            raise CanonicalExportError(f"SGD train schema entry {service_index} must be an object.")
+        service = entry.get("service_name")
+        if not isinstance(service, str) or not service.strip():
+            raise CanonicalExportError(f"SGD train schema entry {service_index} has no service_name.")
+        if service in services:
+            raise CanonicalExportError(f"Duplicate SGD train schema service {service!r}.")
+        services.add(service)
+
+        intents = entry.get("intents")
+        if not isinstance(intents, list):
+            raise CanonicalExportError(f"SGD train schema service {service!r} intents must be a list.")
+        for intent_index, intent_entry in enumerate(intents):
+            if not isinstance(intent_entry, dict):
+                raise CanonicalExportError(
+                    f"SGD train schema service {service!r} intent {intent_index} must be an object."
+                )
+            intent = intent_entry.get("name")
+            if not isinstance(intent, str) or not intent.strip():
+                raise CanonicalExportError(
+                    f"SGD train schema service {service!r} intent {intent_index} has no name."
+                )
+            pair = (service, intent)
+            if pair in service_intents:
+                raise CanonicalExportError(
+                    f"Duplicate SGD train schema service-intent pair {service!r}::{intent!r}."
+                )
+            service_intents.add(pair)
+
+    return services, service_intents
+
+
 def _sgd_rows(
-    source: dict[str, Any], pin: dict[str, Any], raw: bytes
+    source: dict[str, Any],
+    pin: dict[str, Any],
+    raw: bytes,
+    *,
+    schema_services: set[str],
+    schema_service_intents: set[tuple[str, str]],
+    seen_dialogue_ids: set[str],
 ) -> Iterator[dict[str, str]]:
     try:
         payload = json.loads(raw.decode("utf-8"))
@@ -509,6 +558,21 @@ def _sgd_rows(
         dialogue_id = dialogue.get("dialogue_id")
         if not isinstance(dialogue_id, str) or not dialogue_id.strip():
             raise CanonicalExportError(f"SGD dialogue at {pin['path']}#{dialogue_index} lacks dialogue_id.")
+        if dialogue_id in seen_dialogue_ids:
+            raise CanonicalExportError(
+                f"Duplicate SGD dialogue_id {dialogue_id!r} across pinned train shards."
+            )
+        seen_dialogue_ids.add(dialogue_id)
+        dialogue_services = dialogue.get("services")
+        if not isinstance(dialogue_services, list):
+            raise CanonicalExportError(f"SGD dialogue {dialogue_id} has no services list.")
+        for service in dialogue_services:
+            if not isinstance(service, str) or not service:
+                raise CanonicalExportError(f"SGD dialogue {dialogue_id} has an invalid service entry.")
+            if service not in schema_services:
+                raise CanonicalExportError(
+                    f"SGD dialogue {dialogue_id} service {service!r} is absent from pinned train schema."
+                )
         turns = dialogue.get("turns")
         if not isinstance(turns, list):
             raise CanonicalExportError(f"SGD dialogue {dialogue_id} has no turns list.")
@@ -534,14 +598,34 @@ def _sgd_rows(
                 raise CanonicalExportError(
                     f"SGD USER turn {turn_index} in dialogue {dialogue_id} contains a malformed frame."
                 )
-            services = {
-                frame.get("service")
-                for frame in frames
-                if isinstance(frame.get("service"), str) and frame.get("service")
-            }
+            services: set[str] = set()
+            for frame_index, frame in enumerate(frames):
+                service = frame.get("service")
+                if service is not None and not isinstance(service, str):
+                    raise CanonicalExportError(
+                        f"SGD frame {frame_index} in dialogue {dialogue_id} has an invalid service."
+                    )
+                if isinstance(service, str) and service:
+                    if service not in schema_services:
+                        raise CanonicalExportError(
+                            f"SGD frame service {service!r} is absent from pinned train schema."
+                        )
+                    if dialogue_services and service not in dialogue_services:
+                        raise CanonicalExportError(
+                            f"SGD frame service {service!r} is absent from dialogue {dialogue_id} services."
+                        )
+                    services.add(service)
             pairs = _sgd_turn_pairs(turn)
             if pairs:
                 for service, intent in pairs:
+                    if service not in schema_services:
+                        raise CanonicalExportError(
+                            f"SGD intent service {service!r} is absent from pinned train schema."
+                        )
+                    if (service, intent) not in schema_service_intents:
+                        raise CanonicalExportError(
+                            f"SGD intent {intent!r} for service {service!r} is absent from pinned train schema."
+                        )
                     yield _row(
                         source, pin, original_split="train",
                         domain=_service_domain(service), intent=intent,
@@ -634,13 +718,18 @@ def iter_canonical_rows(
             if not required.issubset(pins):
                 raise CanonicalExportError("SGD export manifest is missing schema or train shard pins.")
             schema_raw = _read_pinned(source, pins["train/schema.json"], root)
-            try:
-                json.loads(schema_raw.decode("utf-8"))
-            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-                raise CanonicalExportError(f"Invalid SGD train schema: {exc}") from exc
+            schema_services, schema_service_intents = _parse_sgd_train_schema(schema_raw)
+            seen_dialogue_ids: set[str] = set()
             for path in expected_dialogues:
                 raw = _read_pinned(source, pins[path], root)
-                yield from _sgd_rows(source, pins[path], raw)
+                yield from _sgd_rows(
+                    source,
+                    pins[path],
+                    raw,
+                    schema_services=schema_services,
+                    schema_service_intents=schema_service_intents,
+                    seen_dialogue_ids=seen_dialogue_ids,
+                )
             continue
 
         if expected is None:

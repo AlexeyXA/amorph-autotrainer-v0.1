@@ -535,3 +535,135 @@ def test_preflight_lists_missing_source_and_unsupported_adapter(tmp_path):
     assert report["can_export"] is False
     assert "no approved canonical adapter" in report["sources"][0]["blockers"]
     assert "source record is missing" in report["sources"][1]["blockers"]
+
+
+@pytest.mark.parametrize(
+    ("dialogue_services", "frame_service", "intent", "expected_error"),
+    [
+        (["Weather_1"], "Weather_1", "GetWeather", "absent from pinned train schema"),
+        (["Calendar_1"], "Calendar_1", "UnlistedIntent", "absent from pinned train schema"),
+    ],
+)
+def test_sgd_export_rejects_service_or_intent_not_in_train_schema(
+    tmp_path, dialogue_services, frame_service, intent, expected_error
+):
+    root = tmp_path / "sources"
+    manifest_path = tmp_path / "manifest.json"
+    output = tmp_path / "rows.jsonl"
+    files = []
+    schema_raw = json.dumps([
+        {"service_name": "Calendar_1", "intents": [{"name": "GetEvents"}]}
+    ]).encode("utf-8")
+    files.append(write_pin(
+        root, "sgd", "google-research-datasets/dstc8-schema-guided-dialogue",
+        "train/schema.json", schema_raw,
+    ))
+    shard = [{
+        "dialogue_id": "dialogue-invalid",
+        "services": dialogue_services,
+        "turns": [{
+            "speaker": "USER",
+            "utterance": "a valid non-empty utterance",
+            "frames": [{
+                "service": frame_service,
+                "actions": [{
+                    "act": "INFORM_INTENT",
+                    "canonical_values": [intent],
+                }],
+            }],
+        }],
+    }]
+    for index in range(1, 128):
+        relative = f"train/dialogues_{index:03d}.json"
+        raw = json.dumps(shard if index == 1 else []).encode("utf-8")
+        files.append(write_pin(
+            root, "sgd", "google-research-datasets/dstc8-schema-guided-dialogue",
+            relative, raw,
+        ))
+    source = source_record(
+        "sgd", "google-research-datasets/dstc8-schema-guided-dialogue",
+        "f" * 40, files,
+    )
+    make_manifest(manifest_path, [source], authorized=True)
+
+    with pytest.raises(CanonicalExportError, match=expected_error):
+        export_canonical_rows(manifest_path, root, ["sgd"], output)
+
+    assert not output.exists()
+    assert not output.with_name(output.name + ".tmp").exists()
+
+
+def test_sgd_export_rejects_malformed_train_schema_root(tmp_path):
+    root = tmp_path / "sources"
+    manifest_path = tmp_path / "manifest.json"
+    output = tmp_path / "rows.jsonl"
+    files = []
+    schema_raw = json.dumps({"Calendar_1": ["GetEvents"]}).encode("utf-8")
+    files.append(write_pin(
+        root, "sgd", "google-research-datasets/dstc8-schema-guided-dialogue",
+        "train/schema.json", schema_raw,
+    ))
+    for index in range(1, 128):
+        relative = f"train/dialogues_{index:03d}.json"
+        files.append(write_pin(
+            root, "sgd", "google-research-datasets/dstc8-schema-guided-dialogue",
+            relative, b"[]",
+        ))
+    source = source_record(
+        "sgd", "google-research-datasets/dstc8-schema-guided-dialogue",
+        "f" * 40, files,
+    )
+    make_manifest(manifest_path, [source], authorized=True)
+
+    with pytest.raises(CanonicalExportError, match="schema root must be a non-empty list"):
+        export_canonical_rows(manifest_path, root, ["sgd"], output)
+
+    assert not output.exists()
+    assert not output.with_name(output.name + ".tmp").exists()
+
+
+def test_sgd_export_rejects_duplicate_dialogue_id_across_shards(tmp_path):
+    root = tmp_path / "sources"
+    manifest_path = tmp_path / "manifest.json"
+    output = tmp_path / "rows.jsonl"
+    files = []
+    schema_raw = json.dumps([
+        {"service_name": "Calendar_1", "intents": [{"name": "GetEvents"}]}
+    ]).encode("utf-8")
+    files.append(write_pin(
+        root, "sgd", "google-research-datasets/dstc8-schema-guided-dialogue",
+        "train/schema.json", schema_raw,
+    ))
+    dialogue = {
+        "dialogue_id": "repeated-dialogue",
+        "services": ["Calendar_1"],
+        "turns": [{
+            "speaker": "USER",
+            "utterance": "find events",
+            "frames": [{
+                "service": "Calendar_1",
+                "actions": [{
+                    "act": "INFORM_INTENT",
+                    "canonical_values": ["GetEvents"],
+                }],
+            }],
+        }],
+    }
+    for index in range(1, 128):
+        relative = f"train/dialogues_{index:03d}.json"
+        raw = json.dumps([dialogue] if index in (1, 2) else []).encode("utf-8")
+        files.append(write_pin(
+            root, "sgd", "google-research-datasets/dstc8-schema-guided-dialogue",
+            relative, raw,
+        ))
+    source = source_record(
+        "sgd", "google-research-datasets/dstc8-schema-guided-dialogue",
+        "f" * 40, files,
+    )
+    make_manifest(manifest_path, [source], authorized=True)
+
+    with pytest.raises(CanonicalExportError, match="Duplicate SGD dialogue_id"):
+        export_canonical_rows(manifest_path, root, ["sgd"], output)
+
+    assert not output.exists()
+    assert not output.with_name(output.name + ".tmp").exists()

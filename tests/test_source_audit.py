@@ -319,3 +319,45 @@ def test_cli_returns_blocked_exit_code_when_gate_is_blocked(tmp_path, capsys):
     captured = capsys.readouterr()
     assert exit_code == 3
     assert '"gate_status": "BLOCKED"' in captured.out
+
+
+@pytest.mark.parametrize("bad_manifest", [
+    [],
+    {"source_records": ["not-an-object"]},
+])
+def test_malformed_manifest_root_or_source_entry_returns_typed_error(tmp_path, bad_manifest):
+    manifest_path = tmp_path / "manifest.json"
+    rows_path = tmp_path / "rows.jsonl"
+    manifest_path.write_text(json.dumps(bad_manifest), encoding="utf-8")
+    write_jsonl(rows_path, [])
+
+    with pytest.raises(SourceAuditError):
+        audit_source_duplicates(manifest_path, rows_path)
+
+
+def test_manifest_file_entry_must_be_an_object(tmp_path):
+    manifest_path = tmp_path / "manifest.json"
+    rows_path = tmp_path / "rows.jsonl"
+    manifest = make_manifest(manifest_path)
+    manifest["source_records"][0]["files"].append("not-an-object")
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    write_jsonl(rows_path, [])
+
+    with pytest.raises(SourceAuditError, match="files\\[1\\] must be an object"):
+        audit_source_duplicates(manifest_path, rows_path)
+
+
+def test_manifest_rejects_duplicate_source_ids_even_with_different_pins(tmp_path):
+    manifest_path = tmp_path / "manifest.json"
+    rows_path = tmp_path / "rows.jsonl"
+    manifest = make_manifest(manifest_path)
+    duplicate = dict(manifest["source_records"][0])
+    duplicate["repo"] = "owner/another-source"
+    duplicate["commit"] = "c" * 40
+    duplicate["files"] = []
+    manifest["source_records"].append(duplicate)
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    write_jsonl(rows_path, [])
+
+    with pytest.raises(SourceAuditError, match="Duplicate source record id"):
+        audit_source_duplicates(manifest_path, rows_path)

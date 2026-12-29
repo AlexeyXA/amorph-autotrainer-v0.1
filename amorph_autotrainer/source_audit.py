@@ -45,24 +45,56 @@ def _load_pins(path: Path) -> dict[tuple[str, str, str, str], dict[str, str]]:
         manifest = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise SourceAuditError(f"Cannot read source manifest: {exc}") from exc
+    if not isinstance(manifest, dict):
+        raise SourceAuditError("Source manifest root must be a JSON object.")
     sources = manifest.get("source_records")
     if not isinstance(sources, list):
         raise SourceAuditError("Manifest must contain source_records.")
 
     pins: dict[tuple[str, str, str, str], dict[str, str]] = {}
-    for source in sources:
+    seen_source_ids: set[str] = set()
+    for source_index, source in enumerate(sources):
+        if not isinstance(source, dict):
+            raise SourceAuditError(
+                f"Manifest source_records[{source_index}] must be an object."
+            )
         source_id = source.get("id")
         repository = source.get("repo")
         commit = source.get("commit")
         license_text = source.get("license")
-        if not all(isinstance(v, str) and v.strip() for v in
+        if not all(isinstance(value, str) and value.strip() for value in
                    (source_id, repository, commit, license_text)):
-            continue
-        for file_record in source.get("files", []):
+            raise SourceAuditError(
+                f"Manifest source_records[{source_index}] has invalid id/repo/commit/license fields."
+            )
+        if source_id in seen_source_ids:
+            raise SourceAuditError(f"Duplicate source record id: {source_id!r}.")
+        seen_source_ids.add(source_id)
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
+            raise SourceAuditError(f"Source {source_id!r} has an invalid repository name.")
+        if not re.fullmatch(r"[0-9a-f]{40}", commit):
+            raise SourceAuditError(f"Source {source_id!r} has an invalid immutable commit SHA.")
+
+        file_records = source.get("files")
+        if not isinstance(file_records, list):
+            raise SourceAuditError(f"Source {source_id!r} files must be a list.")
+        for file_index, file_record in enumerate(file_records):
+            if not isinstance(file_record, dict):
+                raise SourceAuditError(
+                    f"Source {source_id!r} files[{file_index}] must be an object."
+                )
             file_path = file_record.get("path")
-            raw_sha = file_record.get("raw_sha256") or file_record.get("sha256")
             if not isinstance(file_path, str) or not file_path.strip():
-                continue
+                raise SourceAuditError(
+                    f"Source {source_id!r} files[{file_index}] has an invalid path."
+                )
+            if file_path.startswith("/") or ".." in Path(file_path).parts:
+                raise SourceAuditError(
+                    f"Source {source_id!r} has a non-relative or traversing file path."
+                )
+            raw_sha = file_record.get("raw_sha256") or file_record.get("sha256")
+            # An intentionally unhashed archive is not a usable pin and cannot
+            # be referenced by a canonical row.
             if not isinstance(raw_sha, str) or not _SHA256_RE.fullmatch(raw_sha):
                 continue
             key = (source_id, repository, commit, file_path)
