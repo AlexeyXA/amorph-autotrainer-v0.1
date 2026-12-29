@@ -107,6 +107,42 @@ def sgd_fixture(tmp_path: Path) -> dict[str, Path]:
         hint_bytes,
     )
 
+    banking_path = tmp_path / "banking_train.csv"
+    banking_bytes = b"text,category\\nHello World,custom_label\\nUnique Bank text,other_label\\n"
+    banking_pin = _write_pinned(
+        tmp_path / "banking-source", "banking_data/train.csv", banking_bytes
+    )
+    banking_path.write_bytes(banking_bytes)
+
+    taskmaster_root = tmp_path / "taskmaster-source"
+    taskmaster_paths = [
+        "TM-2-2020/data/flights.json",
+        "TM-2-2020/data/food-ordering.json",
+        "TM-2-2020/data/hotels.json",
+        "TM-2-2020/data/movies.json",
+        "TM-2-2020/data/music.json",
+        "TM-2-2020/data/restaurant-search.json",
+        "TM-2-2020/data/sports.json",
+    ]
+    taskmaster_pins = []
+    for relative in taskmaster_paths:
+        if relative.endswith("food-ordering.json"):
+            dialogues_for_file = [{
+                "conversation_id": "taskmaster-shared",
+                "instruction_id": "food-ordering-1",
+                "utterances": [{"index": 1, "speaker": "USER", "text": "Thanks"}],
+            }]
+        elif relative.endswith("movies.json"):
+            dialogues_for_file = [{
+                "conversation_id": "taskmaster-shared",
+                "instruction_id": "movies-1",
+                "utterances": [{"index": 1, "speaker": "USER", "text": "Find a movie"}],
+            }]
+        else:
+            dialogues_for_file = []
+        raw = json.dumps(dialogues_for_file, ensure_ascii=False).encode("utf-8")
+        taskmaster_pins.append(_write_pinned(taskmaster_root, relative, raw))
+
     manifest = {
         "source_records": [
             {
@@ -139,6 +175,20 @@ def sgd_fixture(tmp_path: Path) -> dict[str, Path]:
                 "license": "ODbL 1.0 / DBCL 1.0",
                 "files": [hint_pin],
             },
+            {
+                "id": "banking77",
+                "repo": "PolyAI-LDN/task-specific-datasets",
+                "commit": "57ec275d8078af65b7731c2a98be812d844a6d6b",
+                "license": "CC BY 4.0",
+                "files": [banking_pin],
+            },
+            {
+                "id": "taskmaster2",
+                "repo": "google-research-datasets/Taskmaster",
+                "commit": "d92cb6af3005f1dc09c39e75e7daf4a04905e00b",
+                "license": "CC BY 4.0",
+                "files": taskmaster_pins,
+            },
         ]
     }
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
@@ -150,6 +200,8 @@ def sgd_fixture(tmp_path: Path) -> dict[str, Path]:
         "slurp": slurp_path,
         "hint_dir": hint_dir,
         "dialogue_file": root / "train/dialogues_001.json",
+        "banking_path": banking_path,
+        "taskmaster_data_dir": taskmaster_root / "TM-2-2020" / "data",
     }
 
 
@@ -334,4 +386,56 @@ def test_sgd_fingerprint_check_requires_all_raw_comparison_sources(sgd_fixture, 
             sgd_fixture["root"],
             clinc_full_path=sgd_fixture["clinc"],
             fingerprint_manifest_path=fingerprint_path,
+        )
+
+
+def test_banking_and_taskmaster_exact_overlaps_keep_parent_metrics(sgd_fixture):
+    report = audit_sgd_train(
+        sgd_fixture["manifest"],
+        sgd_fixture["root"],
+        clinc_full_path=sgd_fixture["clinc"],
+        slurp_train_path=sgd_fixture["slurp"],
+        hint3_train_dir=sgd_fixture["hint_dir"],
+        banking_train_path=sgd_fixture["banking_path"],
+        taskmaster_data_dir=sgd_fixture["taskmaster_data_dir"],
+    )
+
+    banking = report["additional_source_inventory"]["banking77_train"]
+    assert banking["partition"] == "train"
+    assert banking["official_test_read"] is False
+    assert banking["rows_total"] == 2
+    assert banking["unique_normalized_texts"] == 2
+    assert banking["categories_observed"] == 2
+
+    taskmaster = report["additional_source_inventory"]["taskmaster2_user_turns"]
+    assert taskmaster["files_verified"] == 7
+    assert taskmaster["conversation_records_total"] == 2
+    assert taskmaster["unique_conversation_ids"] == 1
+    assert taskmaster["repeated_conversation_id_groups"] == 1
+    assert taskmaster["repeated_conversation_id_excess_records"] == 1
+    assert taskmaster["user_turns_total"] == 2
+    assert taskmaster["unique_normalized_user_texts"] == 2
+    assert taskmaster["parent_group"] == "conversation_id; duplicate IDs across domain files remain one parent identity and require adjudication"
+
+    # Banking "Hello World" appears as one unique hash in two SGD USER turns.
+    assert report["cross_source_exact_matches"]["banking77_train"]["matching_user_turn_rows"] == 2
+    # Taskmaster "Thanks" overlaps one SGD USER turn; the SYSTEM turn is not included.
+    assert report["cross_source_exact_matches"]["taskmaster2_user"]["matching_user_turn_rows"] == 1
+
+    pairwise = report["all_source_pairwise_exact_intersections"]["pairwise_shared_unique_texts"]
+    assert pairwise["banking77_train_vs_sgd_user_turns"] == 1
+    assert pairwise["slurp_train_vs_taskmaster2_user"] == 1
+    assert pairwise["hint3_train_vs_taskmaster2_user"] == 1
+    assert pairwise["sgd_user_turns_vs_taskmaster2_user"] == 1
+
+
+def test_taskmaster_audit_rejects_a_missing_pinned_domain_file(sgd_fixture, tmp_path):
+    taskmaster_dir = sgd_fixture["taskmaster_data_dir"]
+    (taskmaster_dir / "sports.json").unlink()
+
+    with pytest.raises(SGDAuditError, match="Taskmaster-2 file set mismatch"):
+        audit_sgd_train(
+            sgd_fixture["manifest"],
+            sgd_fixture["root"],
+            taskmaster_data_dir=taskmaster_dir,
         )
