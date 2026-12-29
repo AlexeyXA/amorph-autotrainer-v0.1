@@ -361,3 +361,85 @@ def test_manifest_rejects_duplicate_source_ids_even_with_different_pins(tmp_path
 
     with pytest.raises(SourceAuditError, match="Duplicate source record id"):
         audit_source_duplicates(manifest_path, rows_path)
+
+
+def test_sgd_group_identity_cannot_be_forged_to_hide_dialogue_leakage(tmp_path):
+    manifest_path = tmp_path / "manifest.json"
+    rows_path = tmp_path / "rows.jsonl"
+    manifest = {
+        "ingestion_authorized": True,
+        "training_started": False,
+        "source_records": [{
+            "id": "sgd",
+            "repo": "google-research-datasets/dstc8-schema-guided-dialogue",
+            "commit": "c" * 40,
+            "license": "CC BY-SA 4.0",
+            "files": [{
+                "path": "train/dialogues_001.json",
+                "raw_sha256": "3" * 64,
+                "size_bytes": 100,
+            }],
+        }],
+    }
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    forged = {
+        "source_id": "sgd",
+        "repository": "google-research-datasets/dstc8-schema-guided-dialogue",
+        "commit": "c" * 40,
+        "file_path": "train/dialogues_001.json",
+        "raw_file_sha256": "3" * 64,
+        "license": "CC BY-SA 4.0",
+        "original_split": "train",
+        "domain": "Calendar",
+        "intent": "GetEvents",
+        "row_id": "dialogue-001:turn:0:service:Calendar_1:intent:GetEvents",
+        "group_id": "sgd:forged-independent-row",
+        "lineage_id": "sgd",
+        "experiment_split": "train",
+        "text": "find my events",
+    }
+    write_jsonl(rows_path, [forged])
+
+    with pytest.raises(SourceAuditError, match="group_id must reconstruct the indivisible SGD dialogue_id"):
+        audit_source_duplicates(manifest_path, rows_path)
+
+
+def test_taskmaster_group_identity_must_follow_conversation_id(tmp_path):
+    manifest_path = tmp_path / "manifest.json"
+    rows_path = tmp_path / "rows.jsonl"
+    manifest = {
+        "ingestion_authorized": True,
+        "training_started": False,
+        "source_records": [{
+            "id": "taskmaster2",
+            "repo": "google-research-datasets/Taskmaster",
+            "commit": "d" * 40,
+            "license": "CC BY 4.0",
+            "files": [{
+                "path": "TM-2-2020/data/movies.json",
+                "raw_sha256": "4" * 64,
+                "size_bytes": 100,
+            }],
+        }],
+    }
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    forged = {
+        "source_id": "taskmaster2",
+        "repository": "google-research-datasets/Taskmaster",
+        "commit": "d" * 40,
+        "file_path": "TM-2-2020/data/movies.json",
+        "raw_file_sha256": "4" * 64,
+        "license": "CC BY 4.0",
+        "original_split": "full",
+        "domain": "movies",
+        "intent": "instruction-1",
+        "row_id": "conversation-001:turn:0",
+        "group_id": "taskmaster2:forged-row",
+        "lineage_id": "taskmaster2",
+        "experiment_split": "train",
+        "text": "find a movie",
+    }
+    write_jsonl(rows_path, [forged])
+
+    with pytest.raises(SourceAuditError, match="group_id must reconstruct the indivisible Taskmaster-2 conversation_id"):
+        audit_source_duplicates(manifest_path, rows_path)

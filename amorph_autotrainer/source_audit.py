@@ -106,6 +106,91 @@ def _load_pins(path: Path) -> dict[tuple[str, str, str, str], dict[str, str]]:
     return pins
 
 
+def _validate_adapter_group_contract(row: dict[str, Any], line_no: int) -> None:
+    """Reconstruct stable row/group identity for the canonical exporter adapters."""
+    source_id = row["source_id"]
+    file_path = row["file_path"]
+    original_split = row["original_split"]
+    row_id = row["row_id"]
+    group_id = row["group_id"]
+    lineage_id = row["lineage_id"]
+
+    def fail(reason: str) -> None:
+        raise SourceAuditError(
+            f"Line {line_no} violates {source_id} source/group contract: {reason}"
+        )
+
+    if source_id == "clinc150_data_full":
+        if file_path != "data/data_full.json" or original_split not in {"train", "oos_train"}:
+            fail("only data_full.json train/oos_train rows are permitted")
+        if not re.fullmatch(r"(?:train|oos_train):\d+", row_id):
+            fail("row_id must encode the original CLINC partition and row index")
+        if lineage_id != "clinc150" or group_id != f"clinc150:{row_id}":
+            fail("lineage_id/group_id do not preserve the CLINC row-level group")
+
+    elif source_id == "banking77":
+        if file_path != "banking_data/train.csv" or original_split != "train":
+            fail("only the pinned Banking77 train.csv partition is permitted")
+        if not re.fullmatch(r"train:\d+", row_id):
+            fail("row_id must encode the Banking77 train row index")
+        if lineage_id != "banking77" or group_id != f"banking77:{row_id}":
+            fail("lineage_id/group_id do not preserve the Banking77 row-level group")
+
+    elif source_id == "slurp_text":
+        if file_path != "dataset/slurp/train.jsonl" or original_split != "train":
+            fail("only the pinned SLURP train partition is permitted")
+        if lineage_id != "slurp_hwu_text_family" or group_id != f"slurp_hwu_family:{row_id}":
+            fail("lineage_id/group_id do not preserve the SLURP/HWU shared lineage")
+
+    elif source_id == "hint3_v1":
+        if (
+            not file_path.startswith("dataset/v1/train/")
+            or not file_path.endswith("_train.csv")
+            or original_split != "train"
+        ):
+            fail("only HINT3 v1 bot-scoped train CSV files are permitted")
+        bot = Path(file_path).stem.removesuffix("_train")
+        if not re.fullmatch(re.escape(bot) + r":\d+", row_id):
+            fail("row_id must retain the HINT3 bot and row index")
+        if row.get("domain") != bot:
+            fail("domain must equal the source bot identity")
+        if lineage_id != "hint3_v1" or group_id != f"hint3_v1:bot:{bot}":
+            fail("lineage_id/group_id must retain bot-level parent grouping")
+
+    elif source_id == "sgd":
+        if not re.fullmatch(r"train/dialogues_\d{3}\.json", file_path) or original_split != "train":
+            fail("only pinned SGD train dialogue shards are permitted")
+        marker = ":turn:"
+        if marker not in row_id:
+            fail("row_id must contain a parent dialogue_id and turn index")
+        dialogue_id, turn_ref = row_id.rsplit(marker, 1)
+        if not dialogue_id or not re.match(r"\d+:", turn_ref):
+            fail("row_id has an invalid SGD dialogue/turn structure")
+        if lineage_id != "sgd" or group_id != f"sgd:{dialogue_id}":
+            fail("group_id must reconstruct the indivisible SGD dialogue_id")
+
+    elif source_id == "taskmaster2":
+        allowed_paths = {
+            "TM-2-2020/data/flights.json",
+            "TM-2-2020/data/food-ordering.json",
+            "TM-2-2020/data/hotels.json",
+            "TM-2-2020/data/movies.json",
+            "TM-2-2020/data/music.json",
+            "TM-2-2020/data/restaurant-search.json",
+            "TM-2-2020/data/sports.json",
+        }
+        if file_path not in allowed_paths or original_split != "full":
+            fail("only the seven pinned Taskmaster-2 domain files are permitted")
+        marker = ":turn:"
+        if marker not in row_id:
+            fail("row_id must contain a parent conversation_id and turn index")
+        conversation_id, turn_ref = row_id.rsplit(marker, 1)
+        if not conversation_id or not turn_ref.isdigit():
+            fail("row_id has an invalid Taskmaster-2 conversation/turn structure")
+        if lineage_id != "taskmaster2" or group_id != f"taskmaster2:{conversation_id}":
+            fail("group_id must reconstruct the indivisible Taskmaster-2 conversation_id")
+
+
 def _bucket() -> dict[str, Any]:
     return {
         "count": 0, "source_ids": set(), "lineage_ids": set(),
@@ -226,6 +311,8 @@ def audit_source_duplicates(
                 raise SourceAuditError(f"Line {line_no} raw SHA-256 differs from manifest.")
             if row["license"] != pin["license"]:
                 raise SourceAuditError(f"Line {line_no} license differs from manifest.")
+
+            _validate_adapter_group_contract(row, line_no)
 
             experiment_split = row.get("experiment_split") or ""
             if not isinstance(experiment_split, str):

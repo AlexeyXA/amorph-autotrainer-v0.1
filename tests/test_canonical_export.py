@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+import amorph_autotrainer.canonical_export as canonical_export
 from amorph_autotrainer.canonical_export import (
     CanonicalExportError,
     ExportAuthorizationError,
@@ -667,4 +668,44 @@ def test_sgd_export_rejects_duplicate_dialogue_id_across_shards(tmp_path):
         export_canonical_rows(manifest_path, root, ["sgd"], output)
 
     assert not output.exists()
+    assert not output.with_name(output.name + ".tmp").exists()
+
+
+def test_export_never_overwrites_output_created_during_export(tmp_path, monkeypatch):
+    root = tmp_path / "sources"
+    manifest_path = tmp_path / "manifest.json"
+    output = tmp_path / "rows.jsonl"
+    raw = json.dumps({"train": [["hello", "greeting"]], "oos_train": []}).encode()
+    pin = {
+        "path": "data/data_full.json",
+        "git_blob_sha": git_blob_sha(raw),
+        "raw_sha256": hashlib.sha256(raw).hexdigest(),
+        "size_bytes": len(raw),
+    }
+    source = source_record("clinc150_data_full", "clinc/oos-eval", "a" * 40, [pin])
+    make_manifest(manifest_path, [source], authorized=True)
+
+    def concurrent_writer(_manifest, _source_root, _source_ids):
+        output.write_text("created by another process\n", encoding="utf-8")
+        yield {
+            "source_id": "clinc150_data_full",
+            "repository": "clinc/oos-eval",
+            "commit": "a" * 40,
+            "file_path": "data/data_full.json",
+            "raw_file_sha256": hashlib.sha256(raw).hexdigest(),
+            "license": "CC BY 4.0",
+            "original_split": "train",
+            "domain": "",
+            "intent": "greeting",
+            "row_id": "train:00000",
+            "group_id": "clinc150:train:00000",
+            "lineage_id": "clinc150",
+            "text": "hello",
+        }
+
+    monkeypatch.setattr(canonical_export, "iter_canonical_rows", concurrent_writer)
+    with pytest.raises(CanonicalExportError, match="Output appeared while export was running"):
+        export_canonical_rows(manifest_path, root, ["clinc150_data_full"], output)
+
+    assert output.read_text(encoding="utf-8") == "created by another process\n"
     assert not output.with_name(output.name + ".tmp").exists()

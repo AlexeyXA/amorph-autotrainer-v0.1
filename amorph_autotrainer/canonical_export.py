@@ -798,7 +798,15 @@ def export_canonical_rows(
                 digest.update(encoded)
                 bytes_written += len(encoded)
                 counts[row["source_id"]] += 1
-        os.replace(temporary, target)
+        try:
+            # Linking a same-directory temporary file publishes atomically and
+            # fails rather than replacing a path created by another process.
+            os.link(temporary, target)
+        except FileExistsError as exc:
+            raise CanonicalExportError(
+                f"Output appeared while export was running; refusing to overwrite: {target}."
+            ) from exc
+        temporary.unlink()
     except Exception:
         temporary.unlink(missing_ok=True)
         raise
