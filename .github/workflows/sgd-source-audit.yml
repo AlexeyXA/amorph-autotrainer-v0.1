@@ -46,6 +46,7 @@ jobs:
           python scripts/audit_sgd_train_only.py \
             --manifest data/manifests/oos_source_registry.v0.1.json \
             --work-dir "$RUNNER_TEMP/amorph-sgd-train-payloads" \
+            --fingerprint-manifest data/manifests/sgd_train_comparison_hashes.v0.1.json \
             --report "$RUNNER_TEMP/sgd-train-only-audit.json"
 
       - name: Upload aggregate report only (never upload raw source payloads)

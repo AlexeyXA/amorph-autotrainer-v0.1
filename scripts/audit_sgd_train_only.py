@@ -24,7 +24,12 @@ def _write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
     temporary.replace(path)
 
 
-def run(manifest_path: Path, work_dir: Path, report_path: Path) -> dict[str, Any]:
+def run(
+    manifest_path: Path,
+    work_dir: Path,
+    report_path: Path,
+    fingerprint_manifest_path: Path,
+) -> dict[str, Any]:
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
@@ -44,6 +49,7 @@ def run(manifest_path: Path, work_dir: Path, report_path: Path) -> dict[str, Any
         clinc_full_path=clinc_path,
         slurp_train_path=slurp_path,
         hint3_train_dir=hint3_dir,
+        fingerprint_manifest_path=fingerprint_manifest_path,
     )
 
     report = {
@@ -98,6 +104,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Temporary directory for pinned raw source files; never upload this directory.",
     )
     parser.add_argument(
+        "--fingerprint-manifest",
+        default="data/manifests/sgd_train_comparison_hashes.v0.1.json",
+        help="Hash-only source fingerprint manifest to verify against downloaded raw comparison files.",
+    )
+    parser.add_argument(
         "--report",
         required=True,
         help="Output path for aggregate JSON report and file hash verification only.",
@@ -108,7 +119,12 @@ def main(argv: list[str] | None = None) -> int:
     work_dir = Path(args.work_dir)
     report_path = Path(args.report)
     try:
-        report = run(manifest_path, work_dir, report_path)
+        report = run(
+            manifest_path,
+            work_dir,
+            report_path,
+            Path(args.fingerprint_manifest),
+        )
     except (PinnedSourceDownloadError, SGDAuditError, OSError, ValueError) as exc:
         error = {"audit_status": "failed", "error_type": type(exc).__name__, "error": str(exc)}
         print(json.dumps(error, ensure_ascii=False, indent=2), file=sys.stderr)

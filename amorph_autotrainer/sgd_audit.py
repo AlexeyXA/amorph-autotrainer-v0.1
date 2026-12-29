@@ -254,6 +254,32 @@ def _turn_intents(turn: dict[str, Any]) -> list[tuple[str, str]]:
     return sorted(pairs)
 
 
+
+def _load_expected_fingerprint_sets(path: str | Path) -> dict[str, set[str]]:
+    """Load sorted, unique SHA-256 sets generated from the pinned comparison inputs."""
+    try:
+        payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise SGDAuditError(f"Cannot read hash-only fingerprint manifest: {exc}") from exc
+    if not isinstance(payload, dict) or not isinstance(payload.get("datasets"), dict):
+        raise SGDAuditError("Fingerprint manifest must contain a datasets object.")
+    datasets = payload["datasets"]
+    expected_keys = {"clinc_in_scope", "clinc_oos", "slurp_train", "hint3_train"}
+    if set(datasets) != expected_keys:
+        raise SGDAuditError("Fingerprint manifest dataset keys are incomplete or unexpected.")
+    result: dict[str, set[str]] = {}
+    for key in sorted(expected_keys):
+        values = datasets[key]
+        if not isinstance(values, list) or not values:
+            raise SGDAuditError(f"Fingerprint manifest datasets.{key} must be a non-empty list.")
+        if any(not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value) for value in values):
+            raise SGDAuditError(f"Fingerprint manifest datasets.{key} contains an invalid SHA-256 value.")
+        if values != sorted(values) or len(values) != len(set(values)):
+            raise SGDAuditError(f"Fingerprint manifest datasets.{key} must be sorted and unique.")
+        result[key] = set(values)
+    return result
+
+
 def audit_sgd_train(
     manifest_path: str | Path,
     source_root: str | Path,
@@ -261,12 +287,15 @@ def audit_sgd_train(
     clinc_full_path: str | Path | None = None,
     slurp_train_path: str | Path | None = None,
     hint3_train_dir: str | Path | None = None,
+    fingerprint_manifest_path: str | Path | None = None,
 ) -> dict[str, Any]:
     """Read-only SGD train audit; no raw utterances are written to the report.
 
     The upstream train split is the only SGD partition read. Each dialogue_id is
     kept as the indivisible parent group. System turns are ignored for text
-    overlap comparisons; user turns are normalized and hashed.
+    overlap comparisons; user turns are normalized and hashed. When a
+    fingerprint manifest is supplied, all four comparison fingerprint sets
+    are recomputed from the pinned raw files and must match exactly.
     """
     manifest, source, pinned_files = _load_manifest_sgd_files(Path(manifest_path))
     root = Path(source_root)
@@ -287,6 +316,73 @@ def audit_sgd_train(
     if hint3_train_dir is not None:
         source_sets["hint3_train"], hint3_hashes = _load_hint3_train(Path(hint3_train_dir), manifest)
         comparison_file_hashes.extend(hint3_hashes)
+
+    fingerprint_recomputation: dict[str, Any] | None = None
+    if fingerprint_manifest_path is not None:
+        expected_sets = _load_expected_fingerprint_sets(fingerprint_manifest_path)
+        source_name_map = {
+            "clinc_in_scope": "clinc_in_scope_train",
+            "clinc_oos": "clinc_oos_train",
+            "slurp_train": "slurp_train",
+            "hint3_train": "hint3_train",
+        }
+        missing_sources = [
+            source_name_map[key]
+            for key in source_name_map
+            if source_name_map[key] not in source_sets
+        ]
+        if missing_sources:
+            raise SGDAuditError(
+                "Cannot recompute source fingerprints; missing pinned comparison inputs: "
+                + ", ".join(sorted(missing_sources))
+            )
+        recomputed_sets = {
+            key: source_sets[source_name]
+            for key, source_name in source_name_map.items()
+        }
+        mismatched = [
+            key for key in source_name_map
+            if recomputed_sets[key] != expected_sets[key]
+        ]
+        if mismatched:
+            details = [
+                f"{key}: manifest={len(expected_sets[key])}, raw_recomputed={len(recomputed_sets[key])}"
+                for key in mismatched
+            ]
+            raise SGDAuditError(
+                "Raw-source fingerprints differ from the hash-only manifest: "
+                + "; ".join(details)
+            )
+        clinc_in_scope = recomputed_sets["clinc_in_scope"]
+        clinc_oos = recomputed_sets["clinc_oos"]
+        slurp = recomputed_sets["slurp_train"]
+        hint3 = recomputed_sets["hint3_train"]
+        fingerprint_recomputation = {
+            "status": "verified_exact_set_match",
+            "datasets": {
+                key: {
+                    "unique_normalized_texts": len(recomputed_sets[key]),
+                    "matches_hash_only_manifest": True,
+                }
+                for key in sorted(recomputed_sets)
+            },
+            "exact_set_intersections": {
+                "clinc_in_scope_vs_clinc_oos": len(clinc_in_scope & clinc_oos),
+                "clinc_in_scope_vs_slurp_train": len(clinc_in_scope & slurp),
+                "clinc_in_scope_vs_hint3_train": len(clinc_in_scope & hint3),
+                "clinc_oos_vs_slurp_train": len(clinc_oos & slurp),
+                "clinc_oos_vs_hint3_train": len(clinc_oos & hint3),
+                "slurp_train_vs_hint3_train": len(slurp & hint3),
+                "clinc_in_scope_slurp_hint3_triple_intersection": len(
+                    clinc_in_scope & slurp & hint3
+                ),
+                "hint3_unique_texts_matching_clinc_or_slurp": len(
+                    hint3 & (clinc_in_scope | slurp)
+                ),
+            },
+            "individual_fingerprints_emitted": False,
+            "raw_utterances_emitted": False,
+        }
 
     file_hashes: list[dict[str, Any]] = []
     schema: list[dict[str, Any]] | None = None
@@ -505,6 +601,7 @@ def audit_sgd_train(
         },
         "file_hashes": file_hashes,
         "comparison_file_hashes": comparison_file_hashes,
+        "source_fingerprint_recomputation": fingerprint_recomputation,
         "counts": {
             "dialogues_total": total_dialogues,
             "dialogue_ids_unique": unique_ids,
@@ -568,6 +665,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--clinc-full", help="Optional pinned CLINC data_full.json.")
     parser.add_argument("--slurp-train", help="Optional pinned SLURP train.jsonl.")
     parser.add_argument("--hint3-train-dir", help="Optional directory containing HINT3 *_train.csv files.")
+    parser.add_argument("--fingerprint-manifest", help="Optional hash-only fingerprint manifest to recompute from raw sources.")
     parser.add_argument("--report", help="Optional output JSON path.")
     args = parser.parse_args(argv)
     try:
@@ -577,6 +675,7 @@ def main(argv: list[str] | None = None) -> int:
             clinc_full_path=args.clinc_full,
             slurp_train_path=args.slurp_train,
             hint3_train_dir=args.hint3_train_dir,
+            fingerprint_manifest_path=args.fingerprint_manifest,
         )
     except SGDAuditError as exc:
         print(json.dumps({"audit_status": "invalid_input", "error": str(exc)}, indent=2))

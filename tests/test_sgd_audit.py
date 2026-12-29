@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import unicodedata
 from pathlib import Path
 
 import pytest
@@ -246,3 +247,91 @@ def test_sgd_audit_rejects_missing_raw_sha256_pin(sgd_fixture):
 
     with pytest.raises(SGDAuditError, match="raw SHA-256"):
         audit_sgd_train(sgd_fixture["manifest"], sgd_fixture["root"])
+
+
+def _fingerprint(value: str) -> str:
+    normalized = " ".join(unicodedata.normalize("NFKC", value).lower().split()).strip()
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+
+
+def test_sgd_recomputes_all_comparison_fingerprints_and_intersections(sgd_fixture, tmp_path):
+    fingerprint_path = tmp_path / "fingerprints.json"
+    payload = {
+        "datasets": {
+            "clinc_in_scope": [_fingerprint("Hello World")],
+            "clinc_oos": [_fingerprint("Please reserve a specific hotel near downtown")],
+            "slurp_train": [_fingerprint("Thanks")],
+            "hint3_train": [_fingerprint("Thanks")],
+        }
+    }
+    fingerprint_path.write_text(json.dumps(payload), encoding="utf-8")
+
+    report = audit_sgd_train(
+        sgd_fixture["manifest"],
+        sgd_fixture["root"],
+        clinc_full_path=sgd_fixture["clinc"],
+        slurp_train_path=sgd_fixture["slurp"],
+        hint3_train_dir=sgd_fixture["hint_dir"],
+        fingerprint_manifest_path=fingerprint_path,
+    )
+
+    verification = report["source_fingerprint_recomputation"]
+    assert verification["status"] == "verified_exact_set_match"
+    assert {
+        key: value["unique_normalized_texts"]
+        for key, value in verification["datasets"].items()
+    } == {
+        "clinc_in_scope": 1,
+        "clinc_oos": 1,
+        "slurp_train": 1,
+        "hint3_train": 1,
+    }
+    assert verification["exact_set_intersections"]["slurp_train_vs_hint3_train"] == 1
+    assert verification["exact_set_intersections"]["clinc_in_scope_vs_slurp_train"] == 0
+    assert verification["exact_set_intersections"]["clinc_in_scope_slurp_hint3_triple_intersection"] == 0
+    assert verification["individual_fingerprints_emitted"] is False
+    assert verification["raw_utterances_emitted"] is False
+
+
+def test_sgd_rejects_hash_only_manifest_that_does_not_match_raw_source_sets(sgd_fixture, tmp_path):
+    fingerprint_path = tmp_path / "fingerprints.json"
+    payload = {
+        "datasets": {
+            "clinc_in_scope": [_fingerprint("different phrase")],
+            "clinc_oos": [_fingerprint("Please reserve a specific hotel near downtown")],
+            "slurp_train": [_fingerprint("Thanks")],
+            "hint3_train": [_fingerprint("Thanks")],
+        }
+    }
+    fingerprint_path.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(SGDAuditError, match="Raw-source fingerprints differ"):
+        audit_sgd_train(
+            sgd_fixture["manifest"],
+            sgd_fixture["root"],
+            clinc_full_path=sgd_fixture["clinc"],
+            slurp_train_path=sgd_fixture["slurp"],
+            hint3_train_dir=sgd_fixture["hint_dir"],
+            fingerprint_manifest_path=fingerprint_path,
+        )
+
+
+def test_sgd_fingerprint_check_requires_all_raw_comparison_sources(sgd_fixture, tmp_path):
+    fingerprint_path = tmp_path / "fingerprints.json"
+    payload = {
+        "datasets": {
+            "clinc_in_scope": [_fingerprint("Hello World")],
+            "clinc_oos": [_fingerprint("Please reserve a specific hotel near downtown")],
+            "slurp_train": [_fingerprint("Thanks")],
+            "hint3_train": [_fingerprint("Thanks")],
+        }
+    }
+    fingerprint_path.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(SGDAuditError, match="missing pinned comparison inputs"):
+        audit_sgd_train(
+            sgd_fixture["manifest"],
+            sgd_fixture["root"],
+            clinc_full_path=sgd_fixture["clinc"],
+            fingerprint_manifest_path=fingerprint_path,
+        )
