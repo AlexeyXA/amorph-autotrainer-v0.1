@@ -633,6 +633,7 @@ def audit_sgd_train(
             "rows": 0, "text_hashes": set(), "dialogue_ids": set(),
             "generic_phrase_rows": 0, "non_generic_phrase_rows": 0,
             "unattributed_service_rows": 0, "multi_service_attributed_rows": 0,
+            "generic_text_hashes": set(), "non_generic_text_hashes": set(),
             "by_service": Counter(), "examples": [],
         }
         for name in source_sets
@@ -740,8 +741,10 @@ def audit_sgd_train(
                     bucket["dialogue_ids"].add(dialogue_id)
                     if generic:
                         bucket["generic_phrase_rows"] += 1
+                        bucket["generic_text_hashes"].add(digest_text)
                     else:
                         bucket["non_generic_phrase_rows"] += 1
+                        bucket["non_generic_text_hashes"].add(digest_text)
                     if not turn_services:
                         bucket["unattributed_service_rows"] += 1
                     elif len(turn_services) > 1:
@@ -836,6 +839,14 @@ def audit_sgd_train(
                 "shared_sgd_texts_non_generic_heuristic": len(
                     shared_sgd & details["non_generic_text_hashes"]
                 ),
+                "taskmaster_user_turn_rows_shared_with_sgd_short_generic": sum(
+                    details["text_counts"].get(digest, 0)
+                    for digest in shared_sgd & details["generic_text_hashes"]
+                ),
+                "taskmaster_user_turn_rows_shared_with_sgd_non_generic": sum(
+                    details["text_counts"].get(digest, 0)
+                    for digest in shared_sgd & details["non_generic_text_hashes"]
+                ),
                 "unique_texts_shared_with_other_sources": {
                     name: len(domain_hashes & values)
                     for name, values in sorted(comparison_sets.items())
@@ -850,6 +861,8 @@ def audit_sgd_train(
             "affected_dialogue_ids": len(bucket["dialogue_ids"]),
             "generic_phrase_rows": bucket["generic_phrase_rows"],
             "non_generic_phrase_rows": bucket["non_generic_phrase_rows"],
+            "unique_generic_phrase_texts": len(bucket["generic_text_hashes"]),
+            "unique_non_generic_phrase_texts": len(bucket["non_generic_text_hashes"]),
             "unattributed_service_rows": bucket["unattributed_service_rows"],
             "multi_service_attributed_rows": bucket["multi_service_attributed_rows"],
             "by_service_rows": dict(sorted(bucket["by_service"].items())),
