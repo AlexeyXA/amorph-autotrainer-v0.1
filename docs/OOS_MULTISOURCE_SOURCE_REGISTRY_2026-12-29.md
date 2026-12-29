@@ -50,6 +50,12 @@ The raw SHA-256 audit is now complete for **16 files** across SGD (3 schema file
 
 This completes file-level integrity pins for the listed assets; it does **not** make every source eligible for training. In particular, HINT3 still needs a legal/reuse review for ODbL 1.0 / DBCL 1.0, Taskmaster-2 derivative-license conflict in Bavard still needs resolution before any Bavard copy is considered, CLINC's CC BY 3.0 vs UCI CC BY 4.0 discrepancy remains unresolved, and the MASSIVE official S3 archive has not been downloaded or hashed. These 16 files were not ingested into AMORPH and no model was trained.
 
+## Taskmaster-2 raw-hash correction log (2026-12-29)
+
+A later manifest-only commit (\`ce90bc99c8067720636a0fd22dbfb7a7d53adaa1\`) replaced the seven Taskmaster-2 raw SHA-256 values with different digests while preserving the same pinned Git blob SHAs and byte sizes. The values in that commit did not match the previously fetched raw bytes. The earlier raw-byte SHA-256 values have therefore been restored in the manifest, and the mismatching values are retained in \`hash_audit.taskmaster_sha256_revalidation.mismatching_commit_values\` for traceability rather than silently discarded.
+
+For \`TM-2-2020/data/movies.json\`, the file was fetched again at the exact pinned commit. The decoded byte count matched the manifest, the locally calculated Git blob SHA-1 matched GitHub's returned blob SHA, and the SHA-256 reproduced the earlier value. The SHA-256 implementation was also checked against standard single-block and multi-block test vectors. The six other Taskmaster-2 values are the raw-byte calculations from the earlier pinned-file pass; before ingestion, run an independent second implementation over all seven exact pinned files and compare with the manifest. No Taskmaster-2 rows are approved for training by this correction.
+
 ## Source-level split and leakage policy
 
 - Keep the existing CLINC seed-42 split and artifact immutable. Never tune on its exposed confirmatory holdout.
