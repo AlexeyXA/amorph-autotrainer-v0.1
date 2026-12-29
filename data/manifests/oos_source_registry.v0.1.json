@@ -1,0 +1,1700 @@
+{
+  "registry_version": "0.1",
+  "created_at": "2026-12-29",
+  "status": "provisional_source_audit",
+  "training_started": false,
+  "ingestion_authorized": false,
+  "main_or_defaults_changed": false,
+  "source_records": [
+    {
+      "id": "clinc150_data_full",
+      "repo": "clinc/oos-eval",
+      "commit": "828f8093932c8fe6ca7936c3d2e52903b1c523de",
+      "license": "pinned LICENSE says CC BY 3.0; UCI catalog says CC BY 4.0; resolve artifact version",
+      "role": "frozen_baseline_reference_only",
+      "statistics": {
+        "in_scope_train": 15000,
+        "oos_train": 100,
+        "classes": 150
+      },
+      "files": [
+        {
+          "path": "data/data_full.json",
+          "git_blob_sha": "7a7b26c5f2dfbbf213f3e67d2dd0727e1af545aa",
+          "sha256": "36923c3705a59e08fe9c3883d8bc2dd966ef93e22cb78ac41171782a698d56e0",
+          "size_bytes": 2495390
+        }
+      ]
+    },
+    {
+      "id": "clinc150_data_oos_plus",
+      "repo": "clinc/oos-eval",
+      "commit": "828f8093932c8fe6ca7936c3d2e52903b1c523de",
+      "license": "same artifact-level CC BY 3.0 vs catalog CC BY 4.0 discrepancy",
+      "role": "dev_only_same_source_not_independent",
+      "statistics": {
+        "in_scope_train": 15000,
+        "oos_train": 250,
+        "classes": 150,
+        "oos_unique_normalized_texts": 250,
+        "exact_oos_texts_shared_with_data_full": 99,
+        "exact_oos_texts_new_vs_data_full": 151,
+        "data_full_oos_texts_absent_from_oos_plus": 1,
+        "in_scope_train_exactly_identical_to_data_full": true
+      },
+      "files": [
+        {
+          "path": "data/data_oos_plus.json",
+          "git_blob_sha": "35f422a52317d413b366d7a4dd8fbf6e56aca826",
+          "sha256": "bfcca9ae515623541dc1983c94c4ed7cae9d26b42ae47d74b972e51bb6f7a21f",
+          "size_bytes": 2509789
+        }
+      ]
+    },
+    {
+      "id": "sgd",
+      "repo": "google-research-datasets/dstc8-schema-guided-dialogue",
+      "commit": "e852981ae34990f4358979625854259302feaa78",
+      "license": "CC BY-SA 4.0",
+      "role": "candidate_dialogue_source_grouped_by_dialogue_and_service",
+      "statistics": {
+        "train_dialogues": 16142,
+        "dev_dialogues": 2482,
+        "test_dialogues": 4201,
+        "domains": 20,
+        "services": 64,
+        "unique_domain_intents": 47,
+        "train_dialogue_files": 127,
+        "train_dialogue_files_total_bytes": 439290729
+      },
+      "files": [
+        {
+          "path": "train/schema.json",
+          "git_blob_sha": "4d5f81f28d15fbbd3d792dd14afc8e46cefb6e4b",
+          "size_bytes": 75764,
+          "raw_sha256": "97b6c21673aa7e5c2d1ceef52aa35170c565223cdcbf33bb24c69739bda04a82"
+        },
+        {
+          "path": "dev/schema.json",
+          "git_blob_sha": "17c2be3f31433521f2c3d14ac0db7f0608a79b28",
+          "size_bytes": 45576,
+          "raw_sha256": "8fee8b1211500a4a1fb071765150e3267d20148bcad72a22c04bb1fdcd649366"
+        },
+        {
+          "path": "test/schema.json",
+          "git_blob_sha": "6cb0fc131da22b43bb4672ec89755f19e7d278ff",
+          "size_bytes": 54864,
+          "raw_sha256": "0b4af32e01695aec4788681fe6b22fb7ee908907269f5ac7167d01f4c4132bcb"
+        },
+        {
+          "path": "train/dialogues_001.json",
+          "git_blob_sha": "8a6c8c418c4d7f37442831c06064451fb2c5b303",
+          "size_bytes": 3128575,
+          "raw_sha256": "5ce28a6e656bc88c1da29c983d243d5a81eb37de92698da3864d1cf02894ca24",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_002.json",
+          "git_blob_sha": "30b2010162fcf053807ce468c5fecc48ee2cf6ea",
+          "size_bytes": 2233395,
+          "raw_sha256": "56a06f9762593b27f5b34225de4ce37da5e83c9c5747e56bca2899f147d88b3e",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_003.json",
+          "git_blob_sha": "868886a2a63d467a8e4c59742d6cf956b6a0bd03",
+          "size_bytes": 1804298,
+          "raw_sha256": "aae3d8d141c8c36bc5268ca573044b4e82d4534947c169d951a1f229b9852029",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_004.json",
+          "git_blob_sha": "ca113a6882c7d5a32f058181285f12822858f948",
+          "size_bytes": 2502125,
+          "raw_sha256": "4f4aa821e01d7d9efd44c2e89264d37e428045e7058bf3b3c6be0eaec09eddce",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_005.json",
+          "git_blob_sha": "be8a1381f9fa4691270eb8457cd5e015d3e64e9e",
+          "size_bytes": 2089510,
+          "raw_sha256": "e19563efc34dead580435331d39ec3183c79230fa361b2e2d79035af242dd90b",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_006.json",
+          "git_blob_sha": "f4e1c0747187819bed224ae89d2e2e8f2b0a3ff2",
+          "size_bytes": 1957196,
+          "raw_sha256": "6b4829cb18185f063b81d271b847aa6915ef970cb592a2366edbec56d4b4c746",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_007.json",
+          "git_blob_sha": "c25097a99b68f2c8cfb319352c5b3b26a08434c4",
+          "size_bytes": 2012361,
+          "raw_sha256": "59adf47264e106df1ce4a59d2c88e95b5a12497e6f5e3e5464381c2a7526837c",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_008.json",
+          "git_blob_sha": "9e69da81eab888dbc0c21747d4f2fe149f265840",
+          "size_bytes": 2703055,
+          "raw_sha256": "36614c125ce310dd162b62d624b8bcd117053cf727978458b6c36b6592f6e757",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_009.json",
+          "git_blob_sha": "385084755039a68b34c0bb1ecad6d9a4cc5a13fd",
+          "size_bytes": 3177831,
+          "raw_sha256": "d8cc086374bbce168a03169341687eaa9f886fe25f8b8dd5bd6832f6f441951d",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_010.json",
+          "git_blob_sha": "87474af3c7e1d199b4dba863975c00241381e4bf",
+          "size_bytes": 3679169,
+          "raw_sha256": "d8658cd35bd4b6d274720d14308ec721f238d70cc37ea947c38f9d83a0267c1b",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_011.json",
+          "git_blob_sha": "1b981ef9a2df3f2b26996d11a6cfa2741b7c3dae",
+          "size_bytes": 2328620,
+          "raw_sha256": "66f7eb72a46fa379d85e53ae607e5920a4fa14a4a99765d91ee67f3675fdf4d7",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_012.json",
+          "git_blob_sha": "930f326fdc09d744319b60092ed8e1e96a70b201",
+          "size_bytes": 1945135,
+          "raw_sha256": "483b09fc9ad3d5b7285d2e1bc44057f1286ea3e73d7ff191fcec5e1acb364412",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_013.json",
+          "git_blob_sha": "287d1119c0e2c884f8d97b3c16dfe1cdc2ba3337",
+          "size_bytes": 2187442,
+          "raw_sha256": "c6592a97753a8d3be8bae0099b3877e21f293a12d8daf9bcdcbec7289d5f1be3",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_014.json",
+          "git_blob_sha": "2ae55cfa7a91bcfc90e5cbe725743dfcb4774378",
+          "size_bytes": 2126844,
+          "raw_sha256": "5cd6cc68c676a2546a3312eda0f29be170ab5f0d6c602c9548ffa2c095037c7b",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_015.json",
+          "git_blob_sha": "51142436ad99739bf7d6573f52482e292af59794",
+          "size_bytes": 1744364,
+          "raw_sha256": "b698e8db9b0898186453ec9fcec5f80ab043cfe301447d28dc577e99bd3acfd3",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_016.json",
+          "git_blob_sha": "bd390b78e5bbf9f3c3052b08976d281e192f2d9e",
+          "size_bytes": 1857379,
+          "raw_sha256": "5a7d85a3058f38bf40290782721865c3d816f43841e0cd302b21167eefecf449",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_017.json",
+          "git_blob_sha": "4696dff0acfb78019593f0fa88e2d017ead174aa",
+          "size_bytes": 3043775,
+          "raw_sha256": "0eb666f375ba2cc6362c88c02cfd255b702a2b8216e30fce200f630bcca99fa0",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_018.json",
+          "git_blob_sha": "91a784d5d4a5a62130ba0ec338c291c7911076d9",
+          "size_bytes": 3272644,
+          "raw_sha256": "ceadf059b7c4ec5e31b7b53ee696198c7a5baa2ff03544b81b4adbe9cb7eca05",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_019.json",
+          "git_blob_sha": "293ba7d1cae92175b0406368936cf670000db327",
+          "size_bytes": 2457615,
+          "raw_sha256": "96adb06dd0605bb3536bc5e795d045d745a035e9d1c2ed05f7e89937fe883fb9",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_020.json",
+          "git_blob_sha": "c6da57818f88be17322f3a49c4009dfda9b66a42",
+          "size_bytes": 1683144,
+          "raw_sha256": "b2a3cd6d8e677c6a9d342f5703a947525b17b906348cd944a4da1c449ff4f3a4",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_021.json",
+          "git_blob_sha": "f237f066378e4a533c43ba0df5c9aaf9e74f4204",
+          "size_bytes": 2311967,
+          "raw_sha256": "f13f15b1b62f62d4ae6b71db4f37a1843861d8c1c8907fd0fde19451c08576e9",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_022.json",
+          "git_blob_sha": "3f283a1f4efaba104b8797e1bdce0556366adefa",
+          "size_bytes": 1701259,
+          "raw_sha256": "01a403f462a62b324f94de598c279b5adbaee55ac10c7aed72d798aa5924c510",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_023.json",
+          "git_blob_sha": "ec57daf63685aab12c621ef58b14b9f974d280de",
+          "size_bytes": 2733844,
+          "raw_sha256": "73bf6f4be084de8fafa347257f39cf7c312bc488178dd2ce667f6e5f8baddb82",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_024.json",
+          "git_blob_sha": "8ce99bbe356d39ca4e8f8e3c2170d7d9e4c62982",
+          "size_bytes": 2882867,
+          "raw_sha256": "fc951b44990efac041bbbd993172b954d3d55af8230a00ce78ba8bbd50daf82a",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_025.json",
+          "git_blob_sha": "f134f363ee666d853cf36e1ce466bb32af651f9e",
+          "size_bytes": 2508401,
+          "raw_sha256": "8305b0d85317d77c5b6ebf128ba4d5e2410e248071a49eb2e05b1ee347c1833d",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_026.json",
+          "git_blob_sha": "67f821b91f8398d23cce74b267048ccf0fdcae6b",
+          "size_bytes": 1795205,
+          "raw_sha256": "2b2e2c497c870d39c575892c7aae38b08cd4e39bd3a795be1e8550330e747800",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_027.json",
+          "git_blob_sha": "46ddf7d1ff6454c5061ab4d8d00fa3e7dd4c17ad",
+          "size_bytes": 3214939,
+          "raw_sha256": "63b5dd62e100afa001b596cda967f5bc86f93dc1072bd00bdc57a198ff691268",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_028.json",
+          "git_blob_sha": "b422c60f9b6ebcb4641772fdb9dd0dac704b976d",
+          "size_bytes": 2970619,
+          "raw_sha256": "225af9eebcb34f90ab1c9634c5771c9e6179019fdb903884ff70a5833b77620c",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_029.json",
+          "git_blob_sha": "8322b337cf7436023379e10f8e4733660b9c93aa",
+          "size_bytes": 2757385,
+          "raw_sha256": "87b61fd3495d851df7fa66ce43084431a7cd19154c1de32c0d6949bf6c74bae9",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_030.json",
+          "git_blob_sha": "6684bf3106b9fa37f154b256bffc2dbd95ba2c01",
+          "size_bytes": 2986214,
+          "raw_sha256": "82b282eb98a4a26832b5e87d85fdfa8e19b1073a5a903123f7a28d056c4ec2b7",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_031.json",
+          "git_blob_sha": "9e741a70285f8cd95a6478f32e9f1165fb3ff07c",
+          "size_bytes": 3173364,
+          "raw_sha256": "45e31767734dc89d825b8f84c37fdd258250bb1e0b63d8a8e775c99dde07547e",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_032.json",
+          "git_blob_sha": "c49203698a58b1d6cbc905e59f8ca1cc84b6478b",
+          "size_bytes": 2099971,
+          "raw_sha256": "70a0916baba1e2fbeaef8bc8c2086cd3f31555a8eaec6d0eed80e483ed2b9a59",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_033.json",
+          "git_blob_sha": "12754d92c9fa13062a546dfd4defd0dc2da18afc",
+          "size_bytes": 1415091,
+          "raw_sha256": "74c23ae93203ed5672015ce13d01c01d80d4f3a3ccd64c8f62f52e0b7c411871",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_034.json",
+          "git_blob_sha": "d618e24895c02d393eda68dacb9b897a913e4dce",
+          "size_bytes": 3187990,
+          "raw_sha256": "782a499577aba5dc0f11edb6ed803cb8023bd4828a914cb4ff712966604e36cb",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_035.json",
+          "git_blob_sha": "6beb640483abd42fc3ec002520065513f0887cfa",
+          "size_bytes": 1880139,
+          "raw_sha256": "d6cf92ad829d275f15a62409ab8d24187a5e120b09d8f545d16d898ed4a36fd7",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_036.json",
+          "git_blob_sha": "91ac93e57fe6f1541f7d53dc5d7a3d9239714248",
+          "size_bytes": 2271996,
+          "raw_sha256": "34223f6b06febfc5b86b0b20324e98b42e9ab4ca7e9c9797c6ba4e49e86e5cce",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_037.json",
+          "git_blob_sha": "a84c43b5c84f4f4b81f5e9044a99ce238e0c2ed1",
+          "size_bytes": 4335433,
+          "raw_sha256": "6e6bd6787f30640305ce0dc1b1dac8fa3d9b53ab0dd28c224519ff727cea916f",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_038.json",
+          "git_blob_sha": "2372d2ddd0c539ab826ec6a1f614922f981f7b62",
+          "size_bytes": 2522702,
+          "raw_sha256": "936ee784006908d323d558b84e1646dd932a3b4978bc03deafa1da6e2776e6f0",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_039.json",
+          "git_blob_sha": "08a901e9f63360ef4749786f6693d718da4ab557",
+          "size_bytes": 2016820,
+          "raw_sha256": "155da94cb95bdbc95e52062459e46b98cce4c8e049b956c5f285ce7a821a08c3",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_040.json",
+          "git_blob_sha": "8078866d2c8e32ae663a37b2b237a838bc2fdff2",
+          "size_bytes": 1801095,
+          "raw_sha256": "c807c28a3d1dbbe8ecaddd96ed97ac7b67918b12181e07eb89fb046ef6084891",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_041.json",
+          "git_blob_sha": "5c14489d2d9ed896e9ca1240637d9593fc896c83",
+          "size_bytes": 2803330,
+          "raw_sha256": "d24455e00ea88b20a94cfd54581b30b224c207b20a197484ef9b27022af47f05",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_042.json",
+          "git_blob_sha": "6a3dc4a6045dd4bad09639dcdd73594e5e5072ca",
+          "size_bytes": 1661780,
+          "raw_sha256": "51d94d5d602cbf51c819c8f79a25f45174ebc3191c8ea3b2278d5b6c96742d51",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_043.json",
+          "git_blob_sha": "01130d7ba35c6a87b6ddaf894e2519099d0086ce",
+          "size_bytes": 1648319,
+          "raw_sha256": "98c9cc7865bc70e67123cc4e64daad8843d5750552bae2559d7bb95aae782c0a",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_044.json",
+          "git_blob_sha": "11e0ac2ee9d3c5cecc162f62378a976b33400737",
+          "size_bytes": 4091935,
+          "raw_sha256": "8d3024399540122bef422925f2508ead00bcd85e4f07e16236de87747555fe5f",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_045.json",
+          "git_blob_sha": "49fb9f0fb7f00787def456534e5523884448c111",
+          "size_bytes": 2795079,
+          "raw_sha256": "056df88c7bbff91bcc9b8fe009bfc6f01400aa59feae549cace7d5caa823dcb0",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_046.json",
+          "git_blob_sha": "9c8d4baab015979966c73ee2d674b535b459fa84",
+          "size_bytes": 3270897,
+          "raw_sha256": "79c92a6fbb92481deb5fe00127359c6029724b49ade4913704a08ce397938eeb",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_047.json",
+          "git_blob_sha": "4c4d466bd73b95b30814a2d8cc7cb1ce302de9d2",
+          "size_bytes": 3589299,
+          "raw_sha256": "fbe4e810316077148a2d96c8197928486a547946b44b9fce96eafa4f6fa4e0e7",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_048.json",
+          "git_blob_sha": "ed4f7f1a166d8767b1eeb05e47853cd76e1ce394",
+          "size_bytes": 3522631,
+          "raw_sha256": "882d7c255da334163b024a6fd511c5eaeedfd507da4db350e4ed2cde393cc787",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_049.json",
+          "git_blob_sha": "d470fcaa45ae3c7e32205bfb2dbd91bce6ebc303",
+          "size_bytes": 3662320,
+          "raw_sha256": "fa48932032d150414a97d12f9cde4d1ac00bcc593bb30c43a45f2b802f293ed5",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_050.json",
+          "git_blob_sha": "624c7ec0f9e4eee62697aa1a4fb42398b8f82b95",
+          "size_bytes": 3233186,
+          "raw_sha256": "40543b657e832ab34b4bb4733ecbf1e7d1f15566674e49191c70261d29490aba",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_051.json",
+          "git_blob_sha": "a35893c310ae39a0ccd606b3bd48b25a9639907e",
+          "size_bytes": 3924048,
+          "raw_sha256": "e8eef63422e756f420c60ddfd3bcae3fc5caddf3370c31fa7fa3648a3579bbdc",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_052.json",
+          "git_blob_sha": "38f554f1759dffc9e1bfc1cf2af739c3201e501c",
+          "size_bytes": 4652256,
+          "raw_sha256": "6736abeb95425a570f6ae5b1dd75967849957cabbdc550a9372a9a7646aba898",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_053.json",
+          "git_blob_sha": "fa2ee99c12bdeb33fafca1576a5b1e71b07748f8",
+          "size_bytes": 4363710,
+          "raw_sha256": "2825a26dbed8e7aba44677fd2f387d131991921506a5c8647a75c1c905571491",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_054.json",
+          "git_blob_sha": "be57070c50f53e0c79b0a462eab84fde1bd30a6c",
+          "size_bytes": 4313652,
+          "raw_sha256": "68e7ed4999fc4f21615e9f61a613309ab0560ed53e5e5837ccb96956ee2c5c2f",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_055.json",
+          "git_blob_sha": "7165d8d97bb5b5575a58668b7532d47a3c30e652",
+          "size_bytes": 4290683,
+          "raw_sha256": "c1e4d78a6137b9e3232f0d8a0045f81ac0bbda937cc6187621406f6279885034",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_056.json",
+          "git_blob_sha": "41db0a7bd8c420ac8ef55bc9c38be765ac0bf360",
+          "size_bytes": 4518344,
+          "raw_sha256": "b4c4293c6cc1eea766025b0ba658e52070d6ef743afb73b1fb5531d280776977",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_057.json",
+          "git_blob_sha": "3640ac8c3324a2d6733c5272373cf279475f24f5",
+          "size_bytes": 4124305,
+          "raw_sha256": "7586422916e6f7c943b97b304f2724e6eefbe4ee1dd42b9d45413c1fc457cfc2",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_058.json",
+          "git_blob_sha": "20ec306015bbda41d2debc3b46b38a1450af5a29",
+          "size_bytes": 4405722,
+          "raw_sha256": "7ff43d0030fa5f32eb92aa87f3b4086d760d55ebefe0318b17ccf6c11795556e",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_059.json",
+          "git_blob_sha": "c6ce874cc1099a9631a334778ae92e7e51e5812b",
+          "size_bytes": 3947089,
+          "raw_sha256": "d5597d0c8e9a904aeeb722e8d8c3a8d15a92eacf1713241fe9c05bd470b625a5",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_060.json",
+          "git_blob_sha": "b4fdc96c72aaed612156a37caa7efc64ac5f66a1",
+          "size_bytes": 4571269,
+          "raw_sha256": "12d510c5644954820f48eb80601d599722672f6759aefdd7774d55d6b509f333",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_061.json",
+          "git_blob_sha": "9ab312a7161e8ecbcd41b0b4be5cbd980994c803",
+          "size_bytes": 3331178,
+          "raw_sha256": "1b1b9c6c8a8113f49e18998512f7d5fea2141be7bec48aac201f306586ac15ce",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_062.json",
+          "git_blob_sha": "5382260b17864cb3520ec2e73c6759a9d093dc92",
+          "size_bytes": 3827504,
+          "raw_sha256": "4c4d76ffc33419e835087d081ff1d469f0b9e65b8d5c372b43d4680c286bbd45",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_063.json",
+          "git_blob_sha": "dd3c64d6ed72c1f69f86d99f54a8649122edbf55",
+          "size_bytes": 3405227,
+          "raw_sha256": "ab015c005d3e1d26bdcd970aee1992d7084453d57f82e2be9795846157eb8fa9",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_064.json",
+          "git_blob_sha": "78ec28c50bbb8282b7fa42f16120a4c40b39264d",
+          "size_bytes": 2909404,
+          "raw_sha256": "ac2fac08f9f1673be6bd1cf6cec44dbd8d35861f658567313ef8d7b7f8c1908c",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_065.json",
+          "git_blob_sha": "1eed2155f20ff659a1eb0264fa8793e99f74bd7e",
+          "size_bytes": 2617451,
+          "raw_sha256": "a9bd32fb9cce88b4bd0a4a11b136423401ba6e14fb5be306fe1eda9e485e8760",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_066.json",
+          "git_blob_sha": "4003b65ab21721b354bef2a5f4fcf8d33bf302f9",
+          "size_bytes": 4602133,
+          "raw_sha256": "9b6145e988296f133c5414db17798098b97ef01bda44b7b1740ade97c268770e",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_067.json",
+          "git_blob_sha": "a61080fa9195388f48327703eac7abd4d0fb292f",
+          "size_bytes": 3561936,
+          "raw_sha256": "d16cfeda3585639f9ccbac0b5d1fa5c755d9b87bafa95ac737ddd40d7b1fe7a7",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_068.json",
+          "git_blob_sha": "db6c75371ed2344e79955b7bd63076cd25ab33f6",
+          "size_bytes": 4761708,
+          "raw_sha256": "ba2f245f26ba2c13463d34f8a8d1635347974a9f0e423bda53ca4bc15fb82a17",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_069.json",
+          "git_blob_sha": "eb12977315b06cbbc9f8d6039bb550c8e2371c1b",
+          "size_bytes": 3806392,
+          "raw_sha256": "319035b2843a089f352f2e7fbb06544c7d68d86ebbba57ebc3bbf3725c07a9cd",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_070.json",
+          "git_blob_sha": "0415b51cc0715b261de49ed5cfc45cc570a6971f",
+          "size_bytes": 5178701,
+          "raw_sha256": "ca37b41fefd5af07b4d9fba75c3268d6831f2ce49f5bf4e6d5412e39c764f0a8",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_071.json",
+          "git_blob_sha": "08af271dc07387afa86c8ce69e67a53a78e76f3d",
+          "size_bytes": 4438526,
+          "raw_sha256": "59a78ab61ef8e419c7c2791e028db3704254a196f73e79a890274f09e7e65801",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_072.json",
+          "git_blob_sha": "dd758aa8fc9ea162fee06f1db649af24fba9327d",
+          "size_bytes": 5743859,
+          "raw_sha256": "c0e8dd91f70c150ef02118b15152da7f973dcf261112a1604bfa4823d276829c",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_073.json",
+          "git_blob_sha": "429094068985fa3894e497a19e2f105d3b91117e",
+          "size_bytes": 6231204,
+          "raw_sha256": "e2b9aa0843a8cdfabaf24fecae2bf4b280ea8aed75670d6e955d25df58dc8494",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_074.json",
+          "git_blob_sha": "95f24df1bf353deb1dae6cc11e07bfd3baa3549a",
+          "size_bytes": 5806688,
+          "raw_sha256": "0c4fd25b8d66f46ee5a8332410a093473dc57655e1edc2e59ec1d53e2e1a7756",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_075.json",
+          "git_blob_sha": "f8181d91132ed55ddc75a4fe770fc038b878ae43",
+          "size_bytes": 4914317,
+          "raw_sha256": "4e1ce624c664a402ee31f69083fc263346aef3ed70d866dc940f4565c1c3e9b8",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_076.json",
+          "git_blob_sha": "9d635571068d02364a4b08e0b8a244832ab9d730",
+          "size_bytes": 4520378,
+          "raw_sha256": "72567237e51a2282a34d66acbc6beeb23b400f29da404d98de6f796686c720ec",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_077.json",
+          "git_blob_sha": "24ec8539d16586238d2b1a33960189896e096ee6",
+          "size_bytes": 4380935,
+          "raw_sha256": "2ec1a3ed1a85498992f4fcfecbd8e9a6b4a72968b8da4cd3502d170edffd9437",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_078.json",
+          "git_blob_sha": "31476dd62553ead5b97623a74606c2527d30250e",
+          "size_bytes": 5051676,
+          "raw_sha256": "288a96936c4426a40e50eb6e220a93cce32177827b416f656c4c78e43aebad16",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_079.json",
+          "git_blob_sha": "104764fd5d3a009b310ed833b2a092a39e3a7b7a",
+          "size_bytes": 5157890,
+          "raw_sha256": "a2817b6b744c4a03fb4f5cf36100a233ea0af7d96b784b237ea9ab1dd3dd4aad",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_080.json",
+          "git_blob_sha": "7eb1b298a91696d669a7533779ea854a0b7eb323",
+          "size_bytes": 5429441,
+          "raw_sha256": "4b166ba32851d5164271d83ed671135682c344aca1ffa4095c1b38cd63a89600",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_081.json",
+          "git_blob_sha": "f8e09e9ecad81c2489282bca2293dfbe2781ea79",
+          "size_bytes": 6213747,
+          "raw_sha256": "b34c8b63682242361d30ca5ced6d1a55719f4ed8f151f2a52854b61831e5a45c",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_082.json",
+          "git_blob_sha": "f4a6e40904b1baab48c7e42bd8cb999b986ec76d",
+          "size_bytes": 5830819,
+          "raw_sha256": "11751fd14c9580880d1b3157e10103477cd9a7333a689eda89c6f00a21660da6",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_083.json",
+          "git_blob_sha": "c94eb6a1d1ac4cdb87d493bccb3452613bf115ba",
+          "size_bytes": 5865254,
+          "raw_sha256": "c4b2d5f1bbdbe6b53fd96d3fde936c66ecfe35674cae3c79e207c0b1c397616e",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_084.json",
+          "git_blob_sha": "ce5aed9350dacdeac284647b800948607655ce53",
+          "size_bytes": 5636581,
+          "raw_sha256": "f728459cbdbb4f69f87dfbc00af0584b9a44b841a568717e7dab7c3146f492cb",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_085.json",
+          "git_blob_sha": "c0624559ccf62f0a98d40fed322fc8c4790867e1",
+          "size_bytes": 4471455,
+          "raw_sha256": "f22be96c2ff0a95c4c883a64f9677e0a0106fac25ea42a523df91700ead7bfa3",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_086.json",
+          "git_blob_sha": "08ef16e409d50006ec8cb4ccca50ee46f95d0cc9",
+          "size_bytes": 3159341,
+          "raw_sha256": "c1ebb9b572cd00cc4ec09e7ad775aadec6310e2fe1cc064e0ed18480992a04a4",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_087.json",
+          "git_blob_sha": "284e583d437ee5bd3af1fa9c1ebe3a98bb603aa9",
+          "size_bytes": 3701611,
+          "raw_sha256": "1b95dda470d3f0809bbbeb86cb99a9a322a81fd1a96e96735d953d5409331810",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_088.json",
+          "git_blob_sha": "f9014e9f52fbea6e262ee690830e74fdddffa5de",
+          "size_bytes": 4065936,
+          "raw_sha256": "cbb055520fdd1d7cfffe7b911829a00774cc8190c2d07cb29787cca7f5d51fbf",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_089.json",
+          "git_blob_sha": "08bf75289a2657cc249576284662cf8db9b5ebbb",
+          "size_bytes": 3993512,
+          "raw_sha256": "357d12d7b5fcc9a2414cafc3a9bf6b31449b1f11474d16be5b7747e1999423b4",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_090.json",
+          "git_blob_sha": "adab26c14bfc8dc7b1f92f9fade54f71dce73cff",
+          "size_bytes": 3272770,
+          "raw_sha256": "78310f5e8e4c5a48cb600d36ba762448d13ab15e820aa5f56cc6f25994b6902a",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_091.json",
+          "git_blob_sha": "b6ec3bf5806887d86f08e8706f4da16a2e199ca3",
+          "size_bytes": 2935497,
+          "raw_sha256": "c80f229312047567f61db69223c79e1921662f88f63f9718a1ec51b5204612b0",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_092.json",
+          "git_blob_sha": "4f6e93b3a8a2f5e2a8afccb77088c34b9d4ccec6",
+          "size_bytes": 3236069,
+          "raw_sha256": "b9656f9135cefd1fe1bd175f4b45d74c2c2a558137a1f2d509771ccf7e8aff4b",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_093.json",
+          "git_blob_sha": "068b7684e6cfe6a563f1dd23a10dd6a7fb90fd5c",
+          "size_bytes": 4260445,
+          "raw_sha256": "fb6ec8f4c975d7bf7e5a18645ef16614a393dab96e623074410ff5bd9a60d8ca",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_094.json",
+          "git_blob_sha": "cc7851fd36cc266d2eb58d50a5ed8b463eecf2f3",
+          "size_bytes": 4422048,
+          "raw_sha256": "309f412040022ca48c75c7b980fd65ff3f93e9c486305e2cd29a2bafbb57d7b0",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_095.json",
+          "git_blob_sha": "9144cc56ad6770ff36bf6f2a49c1952e1d1dc92d",
+          "size_bytes": 3956055,
+          "raw_sha256": "0411f940d9e3f659c6ab1037e14094612d088b9ee98a62043658fe1b76fa700f",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_096.json",
+          "git_blob_sha": "e51ab40cc264b9bc978b10c1b7830344a31e7519",
+          "size_bytes": 3550934,
+          "raw_sha256": "8d004b5c6a865428bf25093356f46a0a84b4bd3b749f4172f9d0e606a6d70217",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_097.json",
+          "git_blob_sha": "27a6f0f1c1b6fd159b8d08b7050859ef5e9926a4",
+          "size_bytes": 2587709,
+          "raw_sha256": "ac32e0ccd38e439655ef8a6fc5436e5d14c5dbcf44faeb1fac48b17e3a7bad34",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_098.json",
+          "git_blob_sha": "aafdb270186c5798bd9b19781efdee5329451a00",
+          "size_bytes": 4138095,
+          "raw_sha256": "b08094174ff819f259ea64c199e8d3c5141006b11e00b428be21d5b7e452bc0b",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_099.json",
+          "git_blob_sha": "d6013cc0ddd8860a4b429883de22b62e90c22dc1",
+          "size_bytes": 3326260,
+          "raw_sha256": "fb7110d90b179fe43eaee15393422ae7fb0d522190a69495023f0cf9cadebcbb",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_100.json",
+          "git_blob_sha": "5018919a4aa925a63edb3790b152c148c1effadc",
+          "size_bytes": 3680526,
+          "raw_sha256": "4cdafb648909b34c0f609e61f5c4db5511a880e3d4ba7c726bf4e78e3fe09590",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_101.json",
+          "git_blob_sha": "42e98db029bc6ba5bb7b717fdefb971a76ffee59",
+          "size_bytes": 3666647,
+          "raw_sha256": "142dc7b5452d6aaafb25fa9637b3f5126ac83194b907016af5e85659220d9cba",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_102.json",
+          "git_blob_sha": "ab7d7732898a665f3783c738cc92237a2606a720",
+          "size_bytes": 2915285,
+          "raw_sha256": "15da667bc211a0abb82203184c09e19756cff59feecf1e8578632854254af05e",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_103.json",
+          "git_blob_sha": "1b3559f96448df903cafcd784aabd5e257d6294e",
+          "size_bytes": 3411929,
+          "raw_sha256": "8c5b4c3df6b7fb43e74b745bca2cfff0b2555be20d13859e6c6c502bb1f27326",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_104.json",
+          "git_blob_sha": "1604baee84be9f15dc4ed68c659b88a1bc20f1c1",
+          "size_bytes": 4507712,
+          "raw_sha256": "4e02e3fc67c89d50365feaa2a1424bf5a8de5edaef02f3191cc35cf46918f8b2",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_105.json",
+          "git_blob_sha": "fb0d763723c9fbbc22f910e26b8452d63037db66",
+          "size_bytes": 3973765,
+          "raw_sha256": "fdf5795a36fe9b59721df5a3d35fe37efdc5d555573ee4f9a939409d737c7376",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_106.json",
+          "git_blob_sha": "74310ef0192ed916c5e042dde0ba983ae467346a",
+          "size_bytes": 3193259,
+          "raw_sha256": "98b72cb9cea0b320fbc58e80977d48879005159156d4e7c19b7905a6723f3d5f",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_107.json",
+          "git_blob_sha": "1669f28ffb59792575806d37e55051d281fd4601",
+          "size_bytes": 2846725,
+          "raw_sha256": "ae315294f293e65edbdd58f0476c8693605a791872db840788e334f637df9b4c",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_108.json",
+          "git_blob_sha": "9e36f8783f0a7857e3b34f9998a1ffb5c384a13b",
+          "size_bytes": 3266423,
+          "raw_sha256": "584a1c096b49fac0b66d8ba08f39ca2cef41d93c98851f1b10e86cf995170b1e",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_109.json",
+          "git_blob_sha": "02ba6f6422e3f2f5265e64b48e34ecbb60a7e8a2",
+          "size_bytes": 3748197,
+          "raw_sha256": "ec28252137a7ceae1a3843bf39d3c9a78a4bd139b13c70165982b0c05c391502",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_110.json",
+          "git_blob_sha": "ac4ef7eccaae9069aa1022e9545d960d3a0c63b4",
+          "size_bytes": 3584141,
+          "raw_sha256": "48f2d6256d96385350e1b58e7cc3b499f1be78584790250e89d9d0d11cc03dd0",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_111.json",
+          "git_blob_sha": "660e8a0d350fcc123c4e020d7a8da5bb91d1048e",
+          "size_bytes": 3628127,
+          "raw_sha256": "740087b7e2a5305c4ef16a7227dcc61f9af3cf054690ee682a823070a9e2b2c1",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_112.json",
+          "git_blob_sha": "a9af6d19ad635974783e1e7af149e2048e13d574",
+          "size_bytes": 3276752,
+          "raw_sha256": "0120d9160a30b1b15c21613122250d2a036609b0ba1e3ed33b5b396c4161e10d",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_113.json",
+          "git_blob_sha": "6a76eed18d9a356254b2a334dd1e867226377127",
+          "size_bytes": 2381966,
+          "raw_sha256": "895cbdca09acff80c6a194dc44a293fd6875390ad5899720bc98f004eca7d99b",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_114.json",
+          "git_blob_sha": "7eb682ed0a5eb1c0965e89eb3d74e3f6c8c13e09",
+          "size_bytes": 3487920,
+          "raw_sha256": "619616f5a4d46200105dc2ea3ce1b1c131051edf57ca64b495f693cd8eafb4f4",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_115.json",
+          "git_blob_sha": "ee602a04a6c882d0a9d0881c744c7a1e15a49477",
+          "size_bytes": 3765731,
+          "raw_sha256": "3bb6c375846127053c01d51a0e6509eddfaad47f6d2a2bb3a7cfee65120bec32",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_116.json",
+          "git_blob_sha": "5413ad2c0b1bf727d403ede3ac79ced69152e621",
+          "size_bytes": 3949443,
+          "raw_sha256": "c0c409d8a0cf74e37a59d1843680501c245f91f9b28fea79c15a1e66195906ef",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_117.json",
+          "git_blob_sha": "86f033334cedb1374eb4644180c9f3b767e450f2",
+          "size_bytes": 5004609,
+          "raw_sha256": "b84563e3e581a1da03e48b780de326ad68f3004d225509d6ae89ea84b271a4c4",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_118.json",
+          "git_blob_sha": "53c006926dec9bab8614dc49ac7c2db42cc8a8f3",
+          "size_bytes": 4705123,
+          "raw_sha256": "f8116cfa196a5e43b94c6c3657d8cf4e62c112a2f683d179ade4f13baac588fc",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_119.json",
+          "git_blob_sha": "6c2b8324f9a752567efec0a5b3e7fc65cdfd351d",
+          "size_bytes": 4003507,
+          "raw_sha256": "b374904ff28881f08e7212296848c0bf9cc18a45195f4d982123f27aa3bd3a23",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_120.json",
+          "git_blob_sha": "59de3b52972eda88bd9370219e7d7f0350b2a1ae",
+          "size_bytes": 3805349,
+          "raw_sha256": "d4565f5378c2205129b0c0a1feada548a62220c0a8e2b1caf6d234ffe463eab3",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_121.json",
+          "git_blob_sha": "2cac05ff122f469b7cf31bb9a947d3e560b04bde",
+          "size_bytes": 4020882,
+          "raw_sha256": "952e6284dbacb2bebca8ba36ac3c942edb50d248b2395706facf6c95f3b84d1c",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_122.json",
+          "git_blob_sha": "09cd4fa400f05b5f062890f7d1e4e868a8558a59",
+          "size_bytes": 3855293,
+          "raw_sha256": "d4d3b718ac0527099412df7774c873939060d65e82b09ba6a1bec593f5559349",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_123.json",
+          "git_blob_sha": "662a3c05b50284c68947cb6823b152f41fe4d634",
+          "size_bytes": 3773446,
+          "raw_sha256": "469b268f44aad6fb2bba4d271163d6c774234a80123e66204357b37d0619e2c2",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_124.json",
+          "git_blob_sha": "d13146f3cb35fe68cfe373576076cc41bc294ba5",
+          "size_bytes": 3596271,
+          "raw_sha256": "8dd0418beb880f5f021c8466fc92233ef5992e8adcc6380a180f4107dfccf7f1",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_125.json",
+          "git_blob_sha": "4a9e198fd55b68040c2c02e08dcb4d8a934c8b5a",
+          "size_bytes": 1906912,
+          "raw_sha256": "45d59601652c9b648175125718b55e5d65b3567c09518c9d054f67bdc8b2eaba",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_126.json",
+          "git_blob_sha": "48da17ca540421f0301cc2632430dd421e39c3b1",
+          "size_bytes": 2810251,
+          "raw_sha256": "ae4c17bab75be5eb1ec8738dedd72bd5d33657243068e657642259c8091269ac",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        },
+        {
+          "path": "train/dialogues_127.json",
+          "git_blob_sha": "78931874f0e52360b460d2f4540b9e77deeb5552",
+          "size_bytes": 2332220,
+          "raw_sha256": "ba42de75a55e27a239b238d94ece3c98e5b64a755e155a027d8a31e5fbf791dc",
+          "sha256_status": "verified_from_raw_bytes_2026-12-29"
+        }
+      ],
+      "split_policy": "Do not use schema union as permission to consume official test utterances.",
+      "split_directory_trees": {
+        "train": "e51ac0bf13ec1b3f76533ae2816d47f4012dd911",
+        "dev": "b6cdf2665e8c2968a4dfe3438d3c5c3dea3a99f7",
+        "test": "404e6e003a2dd027bcbdc7c2fa0661323c6eca19"
+      },
+      "train_dialogue_tree_sha": "e51ac0bf13ec1b3f76533ae2816d47f4012dd911",
+      "train_payload_pin_status": "git_blob_size_and_raw_sha256_pinned",
+      "train_payload_audit_policy": "TRAIN ONLY. Preserve dialogue_id as indivisible group. Do not fetch or use official dev/test utterances for this source pass. Raw SHA-256 must be computed locally from exact pinned bytes before canonical row export.",
+      "train_payload_sha256_audit": {
+        "date": "2026-12-29",
+        "files_verified": 127,
+        "byte_total": 439290729,
+        "method": "Exact pinned commit raw bytes; independently verified Git blob SHA-1, byte size and SHA-256 in GitHub Actions train-only audit artifact 18142552429 / workflow run 52517761868.",
+        "no_source_test_or_dev_payloads_downloaded": true
+      }
+    },
+    {
+      "id": "hwu_annotated",
+      "repo": "xliuhw/NLU-Evaluation-Data",
+      "commit": "f6071b496b17d71e6eb43f543af0707f4ff30557",
+      "license": "CC BY 4.0",
+      "role": "blocked_pending_version_reconciliation",
+      "statistics": {
+        "rows": 25716,
+        "observed_intents": 54,
+        "observed_scenarios": 18
+      },
+      "files": [
+        {
+          "path": "AnnotatedData/NLU-Data-Home-Domain-Annotated-All.csv",
+          "git_blob_sha": "ed024e09ccc3ffc3c10c10626a6f45e4575b936c",
+          "sha256": "5f6dbf6d38fc111217924945ac59c554e0b926d5aa836ecdd0d089d2ca48e1d9",
+          "size_bytes": 5867439
+        }
+      ],
+      "overlap_audit": {
+        "unique_normalized_texts": 20686,
+        "exact_matches_to_slurp_train_rows": 9926,
+        "exact_matches_to_slurp_train_unique_texts": 9917,
+        "role_note": "Part of a shared text lineage with SLURP; do not treat as an independent OOS corpus."
+      }
+    },
+    {
+      "id": "hwu_raw_normalised",
+      "repo": "xliuhw/NLU-Evaluation-Data",
+      "commit": "f6071b496b17d71e6eb43f543af0707f4ff30557",
+      "license": "CC BY 4.0",
+      "role": "blocked_separate_version_not_to_merge",
+      "statistics": {
+        "rows": 25590,
+        "observed_intents": 46,
+        "observed_scenarios": 23
+      },
+      "files": [
+        {
+          "path": "Collected-Original-Data/paraphrases_and_intents_26k_normalised_all.csv",
+          "git_blob_sha": "a2cc7e97c5af603fceac7132fcc372424c7e359b",
+          "sha256": "37c373135bd8452d0c161c82c604607c2cb5a2e12d9108a517cb7d760ab10887",
+          "size_bytes": 5151481
+        }
+      ],
+      "overlap_audit": {
+        "rows_with_nonempty_normalized_text": 25580,
+        "unique_normalized_texts": 21624,
+        "exact_matches_to_slurp_train_rows": 12184,
+        "exact_matches_to_slurp_train_unique_texts": 9930,
+        "role_note": "Separate HWU version; strong exact overlap with SLURP; keep separate from AnnotatedData and do not count as independent evidence."
+      }
+    },
+    {
+      "id": "banking77",
+      "repo": "PolyAI-LDN/task-specific-datasets",
+      "commit": "57ec275d8078af65b7731c2a98be812d844a6d6b",
+      "license": "CC BY 4.0",
+      "role": "same_domain_fine_grained_crosswalk_not_generic_oos",
+      "statistics": {
+        "train_rows": 10003,
+        "test_rows": 3080,
+        "intents": 77
+      },
+      "files": [
+        {
+          "path": "banking_data/train.csv",
+          "git_blob_sha": "98e2543cf482d0dca7bfb175ebe35d98efad95be",
+          "sha256": "b06e26ac675513959a63135f11b94ea7786ed02da65db93a5650d8838cbc664b",
+          "size_bytes": 839073
+        },
+        {
+          "path": "banking_data/test.csv",
+          "git_blob_sha": "799687a8367359432985b8b13d85b2aaf73f92dd",
+          "sha256": "d12d6e3bc4c3103966ae786dc435913c0c563dfa328f5a3646d0e62cfeeb474d",
+          "size_bytes": 239961,
+          "blob_sha": "799687a8367359432985b8b13d85a2baf73f92dd"
+        }
+      ],
+      "overlap_audit": {
+        "train_clinc_in_scope_exact_rows": 1,
+        "train_clinc_oos_exact_rows": 0,
+        "train_slurp_exact_rows": 0,
+        "test_clinc_in_scope_exact_rows": 2,
+        "test_clinc_oos_exact_rows": 0,
+        "test_slurp_exact_rows": 0,
+        "role_note": "Small exact lexical overlap only; Banking77 is not wholesale OOS."
+      }
+    },
+    {
+      "id": "slurp_text",
+      "repo": "pswietojanski/slurp",
+      "commit": "8eb16545762be97ace75334109d73824217311f1",
+      "license": "text CC BY 4.0; audio CC BY-NC 4.0",
+      "role": "candidate_english_source_text_only",
+      "statistics": {
+        "train_rows": 11514,
+        "train_intents": 91,
+        "scenarios": 18,
+        "dev_rows": 2033,
+        "test_rows": 2974,
+        "train_unique_normalized_texts": 11502,
+        "train_duplicate_rows_beyond_unique": 12,
+        "exact_normalized_train_rows_matching_clinc_in_scope": 102,
+        "matching_clinc_intent_count": 26,
+        "exact_normalized_train_rows_matching_clinc_oos_train": 0
+      },
+      "files": [
+        {
+          "path": "dataset/slurp/train.jsonl",
+          "git_blob_sha": "c7568b5661ea802c9e41204af3d30ef892dcd5c9",
+          "sha256": "4a05a3de6c7f028aff298c4a90196e6a3fecd1938d96fb1c125d6fd10d5e301e",
+          "size_bytes": 12745012
+        },
+        {
+          "path": "dataset/slurp/devel.jsonl",
+          "git_blob_sha": "de034fadea8caa5a3c08c387b2a750f37737729d",
+          "sha256": "00d346b183ecc2d160853cd3dc20e8ccd207d9e1809cf6e2c05182076bd0ecc9",
+          "size_bytes": 2221203
+        },
+        {
+          "path": "dataset/slurp/test.jsonl",
+          "git_blob_sha": "d98a6962767dd6a03cae20c31d03c7bf7e4c36af",
+          "sha256": "fe3449af69b42fda7163345482556066c35a80f7e552a6d67e212a0e2f0783cc",
+          "size_bytes": 3267569
+        }
+      ]
+    },
+    {
+      "id": "massive",
+      "repo": "alexa/massive",
+      "commit": "f966f21846043aabef9b0f974fa7970027f43738",
+      "license": "Dataset NOTICE says CC BY 4.0; repo API SPDX NOASSERTION",
+      "role": "multilingual_track_only_not_independent_english_of_slurp",
+      "statistics": {
+        "utterances": ">1M",
+        "languages": "51 in v1.0; 52 in v1.1",
+        "domains": 18,
+        "intents": 60,
+        "slot_types": 55
+      },
+      "files": [
+        {
+          "path": "official S3 release archive",
+          "raw_sha256": "not_downloaded"
+        }
+      ]
+    },
+    {
+      "id": "hint3_v1",
+      "repo": "hellohaptik/HINT3",
+      "commit": "99965c892ea9a6801a87083d3861b0b04c91a4e7",
+      "license": "ODbL 1.0 database; DBCL 1.0 contents",
+      "role": "candidate_after_license_and_bot_scope_review",
+      "statistics": {
+        "train_rows": 1399,
+        "labels": 108,
+        "bots": 3,
+        "labels_by_bot": {
+          "curekart": 28,
+          "powerplay11": 59,
+          "sofmattress": 21
+        },
+        "test_rows": 2371,
+        "train_unique_normalized_texts": 1371,
+        "train_duplicate_rows_beyond_unique": 28,
+        "train_duplicate_text_groups": 27,
+        "test_unique_normalized_texts": 2306,
+        "test_duplicate_rows_beyond_unique": 65,
+        "test_duplicate_text_groups": 23,
+        "exact_normalized_texts_shared_between_official_train_and_test": 19,
+        "exact_normalized_text_groups_repeated_across_bots_all_splits": 29,
+        "exact_test_rows_matching_slurp_train": 4,
+        "exact_test_rows_matching_clinc_in_scope": 1,
+        "exact_train_rows_matching_clinc_or_slurp": 0
+      },
+      "files": [
+        {
+          "path": "dataset/v1/train/curekart_train.csv",
+          "git_blob_sha": "8d088a38683305e9422cbf375233c96102a89ca3",
+          "raw_sha256": "f5dd24f36db6ee00524a6626200a26855139671c641227dff3adaca0c7ac652a",
+          "size_bytes": 29103
+        },
+        {
+          "path": "dataset/v1/train/powerplay11_train.csv",
+          "git_blob_sha": "660f2d0eff7329a9c6ed2a3bfa362d484a42653b",
+          "raw_sha256": "af230d4aa97e2c01ac378222d3e466b9fddc48c4190bcc30e345e4ca85bf6517",
+          "size_bytes": 21236
+        },
+        {
+          "path": "dataset/v1/train/sofmattress_train.csv",
+          "git_blob_sha": "ff0e09c9dfd409c0f930464b0c6e6ba0bdf04a10",
+          "raw_sha256": "0addf4dc4b9df1e71509da5318d5a9f6e9a5d6eb98b9584d55cab3da7badf4b1",
+          "size_bytes": 11866
+        },
+        {
+          "path": "dataset/v1/test/curekart_test.csv",
+          "git_blob_sha": "f73d4c20a380f42660cfcceba14d2fd08c3135ba",
+          "size_bytes": 49570,
+          "raw_sha256": "19173881f51949b81d06f6df2ce4561fdf42b3bfaaafd47410042e99c59d0cfd"
+        },
+        {
+          "path": "dataset/v1/test/powerplay11_test.csv",
+          "git_blob_sha": "180b3e8617832a185ea9703787ffcaa430c0658f",
+          "size_bytes": 55292,
+          "raw_sha256": "1a4bde924f924342f405ebdd468bbfb2955e76f2f63ec14efbf7bccf6b0eb485"
+        },
+        {
+          "path": "dataset/v1/test/sofmattress_test.csv",
+          "git_blob_sha": "e90dbb361bdf2cf7a2ee316b814ec2de808bd3fd",
+          "size_bytes": 19125,
+          "raw_sha256": "8d36c0e5d49225f07b8cf5ee582e0a083479af97cbd612e104099176a9648043"
+        }
+      ]
+    },
+    {
+      "id": "taskmaster2",
+      "repo": "google-research-datasets/Taskmaster",
+      "commit": "d92cb6af3005f1dc09c39e75e7daf4a04905e00b",
+      "license": "CC BY 4.0",
+      "role": "candidate_dialogue_level_domain_holdout",
+      "statistics": {
+        "dialogs": 17289,
+        "domains": 7,
+        "dialogues_by_domain": {
+          "restaurants": 3276,
+          "food-ordering": 1050,
+          "movies": 3047,
+          "hotels": 2355,
+          "flights": 2481,
+          "music": 1602,
+          "sports": 3478
+        },
+        "json_array_records_total": 17304,
+        "unique_conversation_ids_total": 17289,
+        "duplicate_conversation_id_records": 15,
+        "json_array_records_by_domain": {
+          "flights": 2481,
+          "food-ordering": 1050,
+          "hotels": 2357,
+          "movies": 3056,
+          "music": 1603,
+          "restaurant-search": 3276,
+          "sports": 3481
+        },
+        "duplicate_conversation_id_records_by_domain": {
+          "flights": 0,
+          "food-ordering": 0,
+          "hotels": 2,
+          "movies": 9,
+          "music": 1,
+          "restaurant-search": 0,
+          "sports": 3
+        },
+        "observed_user_turns": 157516,
+        "unique_normalized_user_turn_texts": 101676,
+        "repeated_user_turn_rows_beyond_unique": 55840,
+        "repeated_user_turn_text_groups": 7179,
+        "exact_user_turn_overlap_with_clinc_train_oos_slurp_train_hint3_train": 0
+      },
+      "files": [
+        {
+          "path": "TM-2-2020/data/flights.json",
+          "git_blob_sha": "21c0317c583f3533e517a4e500aea7979de9e513",
+          "raw_sha256": "86b37b5ae25f530fd18ced78800d30c3b54f7b34bb208ecb51842718f04e760b",
+          "size_bytes": 23029880
+        },
+        {
+          "path": "TM-2-2020/data/food-ordering.json",
+          "git_blob_sha": "1637d76fc83ad7bd20814f8c11b9462c77af1cfc",
+          "raw_sha256": "0a042e566a816a5d0abebe6f7e8cfd6abaa89729ffc42f433d327df7342b12f8",
+          "size_bytes": 5376675
+        },
+        {
+          "path": "TM-2-2020/data/hotels.json",
+          "git_blob_sha": "5d68cd83f03a647b16b6c26dc298194b1532b99c",
+          "raw_sha256": "975b0242f1e37ea1ab94ccedd7e0d6ee5831599d5df1f16143e71110d6c6006a",
+          "size_bytes": 22507266
+        },
+        {
+          "path": "TM-2-2020/data/movies.json",
+          "git_blob_sha": "4d0112272ce72d7b954f2a5a2a2b3d077513382c",
+          "raw_sha256": "6f67c9a1f04abc111186e5bcfbe3050be01d0737fd6422901402715bc1f3dd0d",
+          "size_bytes": 21189893
+        },
+        {
+          "path": "TM-2-2020/data/music.json",
+          "git_blob_sha": "0463a81fec65fe7a708384a1b0f8a29ed4530953",
+          "raw_sha256": "e5db60d6576fa010bef87a70a8b371d293d48cde8524c1d3ed7c3022f079d95d",
+          "size_bytes": 8981720
+        },
+        {
+          "path": "TM-2-2020/data/restaurant-search.json",
+          "git_blob_sha": "1a82c985f43d0e2390b1049e279352c6e523ce4c",
+          "raw_sha256": "fb9735f89e7ebc7c877f976da4c30391af6a6277991b597c0755564657ff8f47",
+          "size_bytes": 21472680
+        },
+        {
+          "path": "TM-2-2020/data/sports.json",
+          "git_blob_sha": "e61ae729224b24c3ab6c812473396a93c78d8c80",
+          "raw_sha256": "8191531bfa5a8426b1508c396ab9886a19c7c620b443c436ec10d8d4708d0eac",
+          "size_bytes": 19549440
+        }
+      ]
+    },
+    {
+      "id": "bavard_meta",
+      "repo": "bavard-ai/nlu-meta-dataset",
+      "commit": "aaf7081616bfe0e5fd1360c0122ad46802fdd99e",
+      "license": "mixed; inspect upstream source-specific licenses",
+      "role": "lineage_index_only_not_independent",
+      "statistics": {
+        "utterances": 84212,
+        "domains": 78,
+        "intents": 1629,
+        "source_breakdown": {
+          "CLINC150": {
+            "domains": 10,
+            "intents": 150,
+            "utterances": 15000
+          },
+          "DSTC8-SGD": {
+            "domains": 46,
+            "intents": 1282,
+            "utterances": 57582
+          },
+          "HINT3": {
+            "domains": 3,
+            "intents": 59,
+            "utterances": 1736
+          },
+          "HWU64": {
+            "domains": 14,
+            "intents": 51,
+            "utterances": 4740
+          },
+          "MultiWOZ 2.2": {
+            "domains": 3,
+            "intents": 27,
+            "utterances": 1246
+          },
+          "Taskmaster2": {
+            "domains": 2,
+            "intents": 60,
+            "utterances": 3908
+          }
+        }
+      },
+      "license_note": "Bavard README says each derivative retains the upstream license; its table lists Taskmaster2 CC BY-SA 4.0, while the pinned original TM-2-2020 README says CC BY 4.0. Treat that derivative subset as blocked pending resolution."
+    }
+  ],
+  "lineage_warnings": [
+    "CLINC data_oos_plus and data_full share the same in-scope training rows.",
+    "MASSIVE en-US is localized from SLURP and is not an independent English source.",
+    "Bavard contains upstream examples from CLINC, SGD, HINT3, HWU64, MultiWOZ and Taskmaster2.",
+    "The two HWU files have different observed label/domain counts and cannot be merged without reconciliation.",
+    "SGD and Taskmaster-2 require dialogue-level grouping; HINT3 requires bot-level grouping.",
+    "Bavard bundles source subsets that differ materially from upstream full releases: SGD 57,582 utterances; HINT3 1,736; HWU64 4,740; Taskmaster2 3,908. These are not full source counts. Bavard's Taskmaster2 derivative license table says CC BY-SA 4.0 while the primary Taskmaster-2 README says CC BY 4.0.",
+    "HWU NLU Evaluation Data (Liu et al. 2019) and SLURP text share source lineage: the SLURP paper says its prompted text data was released as the text-only NLU Evaluation Data benchmark; pinned files show 9,917 unique AnnotatedData and 9,930 unique raw-normalised utterances matching SLURP train."
+  ],
+  "row_provenance_required": [
+    "source_id",
+    "repository",
+    "commit",
+    "file_path",
+    "git_blob_sha",
+    "raw_file_sha256",
+    "license_id",
+    "original_split",
+    "domain",
+    "intent",
+    "conversation_or_group_id",
+    "transformation_id"
+  ],
+  "mapping_review": "Two independent reviewers required. All initial mappings remain provisional; Grok review is pending.",
+  "frozen_clinc_holdout_reuse_prohibited": true,
+  "intent_inventory": {
+    "path": "data/manifests/oos_source_intent_inventory.v0.1.csv",
+    "rows": 384,
+    "states": {
+      "PROVISIONAL_IN_SCOPE_MATCH": 140,
+      "PROVISIONAL_OOS_CANDIDATE": 51,
+      "UNMAPPED_REQUIRES_REVIEW": 193
+    },
+    "independent_review": {
+      "gpt": "initial provisional",
+      "grok": "pending",
+      "adjudication": "not_started"
+    },
+    "note": "Counts describe inventory rows, not independent utterances or confirmed OOS labels.",
+    "secondary_gpt_review": {
+      "date": "2026-12-29",
+      "rows_with_targeted_second_pass": 16,
+      "rows_not_second_passed": 368,
+      "recommendations": {
+        "MOVE_TO_UNMAPPED": 6,
+        "NARROW_ANCHOR": 7,
+        "REPLACE_ANCHOR": 1,
+        "KEEP_PROVISIONAL_LOW_SUPPORT": 1,
+        "KEEP_COMPOSITE_REVIEW": 1
+      },
+      "original_initial_mapping_fields_preserved": true,
+      "gpt_secondary_review_status_column": "GPT_SECOND_PASS_PROVISIONAL / NOT_REVIEWED",
+      "reviewer_grok": "pending",
+      "adjudication": "not_started",
+      "approval_status": "none",
+      "note": "This is a targeted second pass by the same GPT reviewer, not an independent review and not ground truth. Recommendations live in separate CSV columns; initial_mapping_status and candidate_clinc_labels are unchanged. Grok and owner adjudication remain required before any relabeling, ingestion or training."
+    }
+  },
+  "raw_hash_audit": {
+    "date": "2026-12-29",
+    "method": "Fetched each pinned file from its exact repository commit using the GitHub contents API in base64 mode; decoded bytes, computed SHA-256, and checked the returned Git blob SHA against the registry pin.",
+    "files_verified": 16,
+    "all_git_blob_sha_matches": true,
+    "sha256_algorithm": "SHA-256",
+    "remaining_unhashed_assets": [
+      "MASSIVE official S3 release archive: not downloaded; multilingual track remains blocked.",
+      "Bavard derived corpus payloads: lineage index only; upstream source payloads are hashed separately where listed."
+    ]
+  },
+  "hash_audit": {
+    "method": "SHA-256 over decoded raw bytes fetched from each exact pinned GitHub commit in base64 mode.",
+    "files_verified": 25,
+    "files_still_unhashed": [
+      "massive|official S3 release archive"
+    ],
+    "validation_vectors": {
+      "sha256_abc": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+      "sha256_clinc_data_full": "36923c3705a59e08fe9c3883d8bc2dd966ef93e22cb78ac41171782a698d56e0",
+      "both_pass": true
+    },
+    "independent_git_blob_crosscheck": {
+      "algorithm": "SHA-1 over Git object bytes: ASCII('blob ' + byte_length + NUL) + raw file bytes.",
+      "sha1_abc": "a9993e364706816aba3e25717850c26c9cd0d89d",
+      "sha1_vector_pass": true,
+      "files_rechecked": 25,
+      "locally_recomputed_git_blob_sha_matches_github": 25,
+      "sha256_matches_recorded_values": 25,
+      "byte_sizes_match_recorded_values": 25,
+      "all_pass": true
+    },
+    "previous_incorrect_intermediate_hashes_replaced": true,
+    "note": "Raw SHA-256, exact byte size and independently recomputed Git blob SHA-1 were rechecked against exact pinned commits for all 25 listed files: 2 CLINC artifacts, 3 SGD schemas, 2 HWU CSVs, 2 Banking77 CSVs, 3 SLURP text partitions, 6 HINT3 v1 CSVs and 7 Taskmaster-2 domain JSONs. All 25 computed Git blob SHA-1 values match GitHub's returned blob IDs; all 25 SHA-256 values match the registry, and all 25 byte sizes match. MASSIVE official archive remains unhashed."
+  },
+  "source_overlap_audit": {
+    "audit_date": "2026-12-29",
+    "normalization": "Unicode NFKC, lowercase, whitespace collapse, trim; punctuation retained.",
+    "exact_match_only": true,
+    "fuzzy_or_semantic_similarity_run": false,
+    "findings": {
+      "clinc_oos_plus_vs_data_full": {
+        "oos_plus_unique": 250,
+        "shared_exact": 99,
+        "new_unique": 151,
+        "data_full_oos_missing_from_plus": 1,
+        "in_scope_train_exactly_identical": true
+      },
+      "slurp_train_vs_clinc": {
+        "slurp_rows": 11514,
+        "unique_texts": 11502,
+        "duplicate_rows_beyond_unique": 12,
+        "clinc_in_scope_exact_match_rows": 102,
+        "affected_slurp_intents": 26,
+        "clinc_oos_train_exact_match_rows": 0
+      },
+      "hwu_slurp_lineage": {
+        "annotated_data": {
+          "rows_with_text": 20818,
+          "unique_texts": 20686,
+          "exact_match_rows_to_slurp": 9926,
+          "unique_exact_match_texts": 9917
+        },
+        "raw_normalised": {
+          "rows_with_text": 25580,
+          "unique_texts": 21624,
+          "exact_match_rows_to_slurp": 12184,
+          "unique_exact_match_texts": 9930
+        },
+        "slurp_train": {
+          "rows": 11514,
+          "unique_texts": 11502
+        },
+        "between_hwu_versions": {
+          "shared_unique_texts": 20475,
+          "annotated_only": 211,
+          "raw_normalised_only": 1149
+        },
+        "interpretation": "These are linked source artifacts, not independent samples."
+      },
+      "banking77": {
+        "train": {
+          "rows": 10003,
+          "unique_texts": 9999,
+          "within_source_duplicate_groups": 4,
+          "duplicate_excess_rows": 4,
+          "clinc_in_scope_exact_rows": 1,
+          "clinc_oos_exact_rows": 0,
+          "slurp_exact_rows": 0
+        },
+        "test": {
+          "rows": 3080,
+          "unique_texts": 3079,
+          "within_source_duplicate_groups": 1,
+          "duplicate_excess_rows": 1,
+          "clinc_in_scope_exact_rows": 2,
+          "clinc_oos_exact_rows": 0,
+          "slurp_exact_rows": 0
+        },
+        "note": "Test split was inspected for exact overlap and is no longer an untouched holdout."
+      },
+      "hint3": {
+        "train_rows": 1399,
+        "train_unique_texts": 1371,
+        "train_duplicate_rows": 28,
+        "train_duplicate_text_groups": 27,
+        "test_rows": 2371,
+        "test_unique_texts": 2306,
+        "test_duplicate_rows": 65,
+        "test_duplicate_text_groups": 23,
+        "train_test_shared_exact_texts": 19,
+        "duplicate_text_groups_across_bots": 29,
+        "test_to_slurp_exact_rows": 4,
+        "test_to_clinc_in_scope_exact_rows": 1,
+        "train_to_clinc_or_slurp_exact_rows": 19,
+        "train_to_clinc_in_scope_exact_rows": 12,
+        "train_to_slurp_train_exact_rows": 11,
+        "train_to_clinc_oos_exact_rows": 0,
+        "train_row_identities_matching_both_sources": 4,
+        "train_cross_source_distinct_texts": 18,
+        "train_cross_source_recheck": {
+          "method": "Independent raw-file second pass, exact pinned revisions, NFKC + lowercase + whitespace collapse + trim; punctuation retained.",
+          "by_bot": {
+            "curekart": {
+              "distinct_rows": 1,
+              "clinc_in_scope": 0,
+              "slurp_train": 1,
+              "both": 0
+            },
+            "powerplay11": {
+              "distinct_rows": 14,
+              "clinc_in_scope": 9,
+              "slurp_train": 8,
+              "both": 3
+            },
+            "sofmattress": {
+              "distinct_rows": 4,
+              "clinc_in_scope": 3,
+              "slurp_train": 2,
+              "both": 1
+            }
+          },
+          "row_refs": [
+            {
+              "bot": "curekart",
+              "file": "dataset/v1/train/curekart_train.csv",
+              "csv_lines": [
+                151
+              ],
+              "matched_against": [
+                "slurp_train"
+              ]
+            },
+            {
+              "bot": "powerplay11",
+              "file": "dataset/v1/train/powerplay11_train.csv",
+              "csv_lines": [
+                94,
+                399,
+                402,
+                404,
+                415,
+                449
+              ],
+              "matched_against": [
+                "clinc_in_scope"
+              ]
+            },
+            {
+              "bot": "powerplay11",
+              "file": "dataset/v1/train/powerplay11_train.csv",
+              "csv_lines": [
+                446,
+                447,
+                450,
+                451,
+                455
+              ],
+              "matched_against": [
+                "slurp_train"
+              ]
+            },
+            {
+              "bot": "powerplay11",
+              "file": "dataset/v1/train/powerplay11_train.csv",
+              "csv_lines": [
+                452,
+                453,
+                454
+              ],
+              "matched_against": [
+                "clinc_in_scope",
+                "slurp_train"
+              ]
+            },
+            {
+              "bot": "sofmattress",
+              "file": "dataset/v1/train/sofmattress_train.csv",
+              "csv_lines": [
+                265,
+                278
+              ],
+              "matched_against": [
+                "clinc_in_scope"
+              ]
+            },
+            {
+              "bot": "sofmattress",
+              "file": "dataset/v1/train/sofmattress_train.csv",
+              "csv_lines": [
+                213
+              ],
+              "matched_against": [
+                "slurp_train"
+              ]
+            },
+            {
+              "bot": "sofmattress",
+              "file": "dataset/v1/train/sofmattress_train.csv",
+              "csv_lines": [
+                271
+              ],
+              "matched_against": [
+                "clinc_in_scope",
+                "slurp_train"
+              ]
+            }
+          ],
+          "correction_note": "The prior value 0 was incorrect. An intermediate 22-row union estimate was also corrected: 12 + 11 - 4 = 19 distinct HINT3 rows. Exact short generic strings are lexical collisions, not proof of data copying or semantic leakage."
+        }
+      },
+      "taskmaster2": {
+        "raw_json_records": 17304,
+        "unique_conversation_ids": 17289,
+        "duplicate_conversation_id_records": 15,
+        "duplicate_ids_have_nonidentical_records": true,
+        "user_turns": 157516,
+        "unique_normalized_user_turns": 101676,
+        "repeated_user_turn_rows": 55840,
+        "repeated_user_turn_text_groups": 7179,
+        "exact_cross_source_user_turn_matches_to_clinc_slurp_hint3_train": 0
+      }
+    },
+    "not_audited_yet": [
+      "SGD utterance/dialogue files (only schemas audited).",
+      "Near-duplicate/semantic/paraphrase scans for all corpora.",
+      "MASSIVE official archive and multilingual exact cross-source scan.",
+      "Bavard derivative row-level lineage and duplicate audit."
+    ],
+    "restrictions": [
+      "Do not use source domain alone as ground-truth OOS.",
+      "Do not merge CLINC data_full and data_oos_plus as independent data.",
+      "Do not count HWU and SLURP as independent corpora; preserve source lineage and quarantine exact collisions.",
+      "Keep the two HWU source files separate; their versions differ and must not be merged without reconciliation.",
+      "Exclude or quarantine SLURP rows with exact CLINC in-scope collisions before any OOS pool.",
+      "Keep HINT3 original splits separate; 19 exact train/test text collisions mean its test split is not a clean independent holdout.",
+      "Resolve duplicate Taskmaster conversation_id variants before counting or splitting; retain conversation_id as indivisible group.",
+      "Repeated generic Taskmaster user turns are not automatically duplicate dialogues; split by dialogue/source group, not utterance row."
+    ],
+    "report_markdown": "docs/OOS_MULTISOURCE_DUPLICATE_AUDIT_2026-12-29.md",
+    "machine_readable": "data/manifests/oos_duplicate_audit.v0.1.json",
+    "intent_inventory_annotated": true
+  },
+  "rawHashAudit": {
+    "files_verified": 25,
+    "all_git_blob_sha_matches": true,
+    "all_local_git_blob_sha1_recomputations_match": true,
+    "all_sha256_rechecks_match": true,
+    "all_byte_size_rechecks_match": true,
+    "recheck_date": "2026-12-29",
+    "remaining_unhashed_assets": [
+      "MASSIVE official S3 release archive: not downloaded; multilingual track remains blocked.",
+      "Bavard derived payloads: lineage index only; do not treat as a separate source."
+    ],
+    "verified_groups": {
+      "clinc_artifacts": 2,
+      "sgd_schema_files": 3,
+      "hwu_csvs": 2,
+      "banking77_csvs": 2,
+      "slurp_text_partitions": 3,
+      "hint3_v1_csvs": 6,
+      "taskmaster2_domain_jsons": 7
+    },
+    "recheck_method": "Exact commit fetch in base64 mode; decode raw bytes; independently compute SHA-256 and Git blob SHA-1 (blob <byte_length> NUL + bytes); compare to manifest SHA-256, GitHub blob ID and recorded byte size.",
+    "note": "All 25 file-level checks passed on 2026-12-29. No source utterance rows were ingested into AMORPH by this check.",
+    "sgd_train_dialogue_shards": {
+      "files_verified": 127,
+      "byte_total": 439290729,
+      "source_commit": "e852981ae34990f4358979625854259302feaa78",
+      "train_tree_sha": "e51ac0bf13ec1b3f76533ae2816d47f4012dd911",
+      "artifact_id": 18142552429,
+      "workflow_run_id": 52517761868,
+      "raw_sha256_pins_added": true
+    }
+  }
+}
