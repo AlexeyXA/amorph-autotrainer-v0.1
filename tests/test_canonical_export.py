@@ -444,6 +444,7 @@ def test_sgd_malformed_frame_action_structure_fails_closed(tmp_path):
     bad_shard = [
         {
             "dialogue_id": "dialogue-bad",
+            "services": ["Calendar_1"],
             "turns": [
                 {
                     "speaker": "USER",
