@@ -74,3 +74,15 @@ Every derived row must preserve source_id, repository, commit, file path, Git bl
 Git blob SHA-1 pins repository object identity but is not a substitute for raw-file SHA-256. Files without a computed raw SHA-256 remain not ingestion-ready.
 
 **Current decision: no data ingestion and no model training.** Next steps are independent Grok review, source/license reconciliation, SHA-256 completion, duplicate/lineage audit and a frozen group-level split.
+
+
+## Companion exact-duplicate audit
+
+The follow-up read-only exact-text and group-identity audit is recorded in:
+- `docs/OOS_MULTISOURCE_DUPLICATE_AUDIT_2026-12-29.md` — methodology, counts, blockers and split policy.
+- `data/manifests/oos_duplicate_audit.v0.1.json` — machine-readable findings.
+- The 384-row intent inventory has source-specific audit notes, but all labels remain provisional.
+
+Key results: 102 SLURP train rows exactly match CLINC in-scope train; HINT3 has 19 exact normalized texts shared between its original train/test and 29 cross-bot duplicate text groups; Taskmaster-2 has 15 non-identical repeated `conversation_id` records in seven raw JSON arrays. The CLINC `data_oos_plus` OOS list shares 99 of the 100 `data_full` OOS texts and adds 151 new unique texts while omitting one base OOS text.
+
+See the companion audit for the full limitations. Fuzzy/semantic duplicate search is not complete, SGD utterances were not scanned, and the audit does not authorize data ingestion or model training.
