@@ -537,7 +537,122 @@
         "duplicate_text_groups_across_bots": 29,
         "test_to_slurp_exact_rows": 4,
         "test_to_clinc_in_scope_exact_rows": 1,
-        "train_to_clinc_or_slurp_exact_rows": 0
+        "train_to_clinc_or_slurp_exact_rows": 19,
+        "train_to_clinc_in_scope_exact_rows": 12,
+        "train_to_slurp_train_exact_rows": 11,
+        "train_to_clinc_oos_exact_rows": 0,
+        "train_row_identities_matching_both_sources": 4,
+        "train_cross_source_distinct_texts": 18,
+        "train_cross_source_recheck": {
+          "method": "Independent raw-file second pass, exact pinned revisions, NFKC + lowercase + whitespace collapse + trim; punctuation retained.",
+          "by_bot": {
+            "curekart": {
+              "distinct_rows": 1,
+              "clinc_in_scope": 0,
+              "slurp_train": 1,
+              "both": 0
+            },
+            "powerplay11": {
+              "distinct_rows": 14,
+              "clinc_in_scope": 9,
+              "slurp_train": 8,
+              "both": 3
+            },
+            "sofmattress": {
+              "distinct_rows": 4,
+              "clinc_in_scope": 3,
+              "slurp_train": 2,
+              "both": 1
+            }
+          },
+          "row_refs": [
+            {
+              "bot": "curekart",
+              "file": "dataset/v1/train/curekart_train.csv",
+              "csv_lines": [
+                151
+              ],
+              "matched_against": [
+                "slurp_train"
+              ]
+            },
+            {
+              "bot": "powerplay11",
+              "file": "dataset/v1/train/powerplay11_train.csv",
+              "csv_lines": [
+                94,
+                399,
+                402,
+                404,
+                415,
+                449
+              ],
+              "matched_against": [
+                "clinc_in_scope"
+              ]
+            },
+            {
+              "bot": "powerplay11",
+              "file": "dataset/v1/train/powerplay11_train.csv",
+              "csv_lines": [
+                446,
+                447,
+                450,
+                451,
+                455
+              ],
+              "matched_against": [
+                "slurp_train"
+              ]
+            },
+            {
+              "bot": "powerplay11",
+              "file": "dataset/v1/train/powerplay11_train.csv",
+              "csv_lines": [
+                452,
+                453,
+                454
+              ],
+              "matched_against": [
+                "clinc_in_scope",
+                "slurp_train"
+              ]
+            },
+            {
+              "bot": "sofmattress",
+              "file": "dataset/v1/train/sofmattress_train.csv",
+              "csv_lines": [
+                265,
+                278
+              ],
+              "matched_against": [
+                "clinc_in_scope"
+              ]
+            },
+            {
+              "bot": "sofmattress",
+              "file": "dataset/v1/train/sofmattress_train.csv",
+              "csv_lines": [
+                213
+              ],
+              "matched_against": [
+                "slurp_train"
+              ]
+            },
+            {
+              "bot": "sofmattress",
+              "file": "dataset/v1/train/sofmattress_train.csv",
+              "csv_lines": [
+                271
+              ],
+              "matched_against": [
+                "clinc_in_scope",
+                "slurp_train"
+              ]
+            }
+          ],
+          "correction_note": "The prior value 0 was incorrect. An intermediate 22-row union estimate was also corrected: 12 + 11 - 4 = 19 distinct HINT3 rows. Exact short generic strings are lexical collisions, not proof of data copying or semantic leakage."
+        }
       },
       "taskmaster2": {
         "raw_json_records": 17304,
@@ -568,7 +683,13 @@
     ],
     "report_markdown": "docs/OOS_MULTISOURCE_DUPLICATE_AUDIT_2026-12-29.md",
     "machine_readable": "data/manifests/oos_duplicate_audit.v0.1.json",
-    "intent_inventory_annotated": true
+    "intent_inventory_annotated": true,
+    "recheck_status": {
+      "hint3_train_cross_source_exact_overlap": "corrected after independent row-level recheck",
+      "corrected_distinct_hint3_train_rows": 19,
+      "original_zero_count_superseded": true,
+      "intermediate_22_count_superseded": true
+    }
   },
   "rawHashAudit": {
     "files_verified": 16,
