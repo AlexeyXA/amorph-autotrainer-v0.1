@@ -461,18 +461,17 @@ def evaluate_model(
     y_pred: np.ndarray,
     probabilities: np.ndarray,
     classes: np.ndarray,
-    fit_pool_rows: list[dict[str, str]],
+    train_split_support_by_label: dict[str, int],
 ) -> dict[str, Any]:
     from amorph_autotrainer.benchmark_metrics import (
         per_class_classification_metrics_with_uncertainty,
     )
 
     binary = binary_oos_metrics(y_true, y_pred)
-    train_support = Counter(row["label"] for row in fit_pool_rows)
     class_rows = per_class_classification_metrics_with_uncertainty(
         y_true=y_true,
         y_pred=y_pred,
-        eligible_training_support_by_label=train_support,
+        train_split_support_by_label=train_split_support_by_label,
         reporting_support_floor=REPORTING_CLASS_SUPPORT_FLOOR,
     )
     in_scope_class_rows = [
@@ -599,54 +598,88 @@ def evaluate_confirmatory_verdict(
     model_metrics: dict[str, dict[str, Any]],
     oos_support: int,
 ) -> dict[str, Any]:
-    """Apply the frozen D.3-D.5 rules without tuning on the holdout."""
+    """Apply frozen D.3-D.5 and report internal and confirmatory evidence separately."""
+    selected = training_result.get("selected_strategy")
+    selected_primary = None
+    if isinstance(selected, str) and selected in model_metrics:
+        selected_primary = model_metrics[selected].get(
+            "primary_confirmatory_sample", {}
+        ).get("primary_point_estimate_pass")
+        if not isinstance(selected_primary, bool):
+            selected_primary = None
+
+    internal_business = training_result.get("business_requirements_passed")
+    internal_gate_powered = training_result.get("acceptance_gate_sufficient")
+    evidence = {
+        "selected_strategy": selected,
+        "internal_business_requirements_passed": internal_business,
+        "internal_acceptance_gate_sufficient": internal_gate_powered,
+        "confirmatory_oos_support": int(oos_support),
+        "minimum_confirmatory_oos_support": MIN_OOS_SUPPORT_FOR_D,
+        "confirmatory_support_sufficient": oos_support >= MIN_OOS_SUPPORT_FOR_D,
+        # This is the observed point-estimate floor result; D remains INCONCLUSIVE
+        # whenever the support or full-model requirements are not met.
+        "confirmatory_primary_pass": selected_primary,
+        "confirmatory_primary_assessment_status": (
+            "PASS" if selected_primary is True
+            else "FAIL" if selected_primary is False
+            else "NOT_EVALUATED"
+        ),
+    }
+
     if oos_support < MIN_OOS_SUPPORT_FOR_D:
         return {
             "verdict": "INCONCLUSIVE",
-            "reason": f"Confirmatory OOS support {oos_support} < {MIN_OOS_SUPPORT_FOR_D}",
+            "reason": f"Confirmatory OOS support {oos_support} < {MIN_OOS_SUPPORT_FOR_D}; the point estimate is not sufficient for the frozen D claim.",
+            **evidence,
         }
     if "e5" not in model_metrics:
         return {
             "verdict": "INCONCLUSIVE",
             "reason": "E5 was not successfully fitted/evaluated; frozen D requires the full TF-IDF/E5 comparison.",
-        }
-    internal_business = training_result.get("business_requirements_passed")
-    internal_gate_powered = training_result.get("acceptance_gate_sufficient")
-    if internal_business is False:
-        return {
-            "verdict": "FAIL",
-            "reason": "AMORPH's internal validation/acceptance-gate path already demonstrated a mandatory OOS requirement failure.",
-            "internal_business_requirements_passed": False,
-            "internal_acceptance_gate_sufficient": internal_gate_powered,
-        }
-    if internal_business is None or internal_gate_powered is not True:
-        return {
-            "verdict": "INCONCLUSIVE",
-            "reason": "Internal validation/acceptance-gate business result is unknown or underpowered.",
-            "internal_business_requirements_passed": internal_business,
-            "internal_acceptance_gate_sufficient": internal_gate_powered,
+            **evidence,
         }
 
-    selected = training_result.get("selected_strategy")
+    if internal_business is False or selected_primary is False:
+        failure_reasons = []
+        if internal_business is False:
+            failure_reasons.append("internal_validation_or_acceptance_gate_requirement_failure")
+        if selected_primary is False:
+            failure_reasons.append("selected_strategy_confirmatory_primary_floor_failure")
+        return {
+            "verdict": "FAIL",
+            "reason": (
+                "Frozen D failure evidence: " + "; ".join(failure_reasons) + ". "
+                "The internal-path result and the selected strategy's confirmatory "
+                "point-estimate result are reported independently."
+            ),
+            "failure_reasons": failure_reasons,
+            **evidence,
+        }
+
     if selected not in model_metrics:
         return {
             "verdict": "INCONCLUSIVE",
             "reason": f"Selected strategy {selected!r} has no confirmatory predictions.",
+            **evidence,
         }
-    selected_primary = model_metrics[selected]["primary_confirmatory_sample"]
-    if not selected_primary["primary_point_estimate_pass"] or internal_business is False:
+    if internal_business is None or internal_gate_powered is not True:
         return {
-            "verdict": "FAIL",
-            "reason": "Final strategy failed one or both frozen primary OOS floors on internal or confirmatory samples.",
-            "selected_strategy": selected,
-            "internal_business_requirements_passed": internal_business,
-            "confirmatory_primary_pass": selected_primary["primary_point_estimate_pass"],
+            "verdict": "INCONCLUSIVE",
+            "reason": "Internal validation/acceptance-gate business result is unknown or underpowered, while the selected confirmatory point estimate does not independently establish a failure.",
+            **evidence,
         }
 
     secondary = None
     if selected == "e5":
         e5_recall = model_metrics["e5"]["primary_confirmatory_sample"]["oos_recall"]
         tfidf_recall = model_metrics["tfidf"]["primary_confirmatory_sample"]["oos_recall"]
+        if e5_recall is None or tfidf_recall is None:
+            return {
+                "verdict": "INCONCLUSIVE",
+                "reason": "The frozen E5-vs-TF-IDF recall comparison is undefined on this confirmatory sample.",
+                **evidence,
+            }
         delta = e5_recall - tfidf_recall
         secondary = {
             "e5_minus_tfidf_oos_recall": delta,
@@ -657,8 +690,9 @@ def evaluate_confirmatory_verdict(
             return {
                 "verdict": "FAIL",
                 "reason": "E5 challenger OOS recall is more than 5 percentage points below TF-IDF on the same confirmatory sample.",
-                "selected_strategy": selected,
+                "failure_reasons": ["e5_recall_noninferiority_margin_failed"],
                 "secondary_recall_noninferiority": secondary,
+                **evidence,
             }
     return {
         "verdict": "PASS",
@@ -666,18 +700,33 @@ def evaluate_confirmatory_verdict(
             "Final selected strategy passed the frozen primary OOS floors on internal validation, "
             "internal acceptance gate and the untouched confirmatory holdout."
         ),
-        "selected_strategy": selected,
-        "internal_business_requirements_passed": internal_business,
-        "confirmatory_primary_pass": True,
         "secondary_recall_noninferiority": secondary,
         "interpretation": (
             "PASS uses the frozen point-estimate rules. Read the attached Wilson intervals and per-label "
             "support flags before making a precision claim."
         ),
+        **evidence,
     }
 
 
 
+def extract_label_support_by_split(
+    data_report: dict[str, Any],
+    split_name: str,
+) -> dict[str, int]:
+    """Return actual per-label row counts for one AMORPH internal split."""
+    split_label_rows = data_report.get("label_rows_by_split", {})
+    if not isinstance(split_label_rows, dict):
+        return {}
+    label_counts = split_label_rows.get(split_name, {})
+    if not isinstance(label_counts, dict):
+        return {}
+    result: dict[str, int] = {}
+    for label, count in label_counts.items():
+        if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+            return {}
+        result[str(label)] = int(count)
+    return result
 
 
 def extract_oos_support_by_split(data_report: dict[str, Any]) -> dict[str, int]:
@@ -772,21 +821,6 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             texts=texts,
         )
         confirmatory_evaluation_errors = predictions.pop("_errors", {})
-        model_metrics: dict[str, dict[str, Any]] = {}
-        for strategy, evaluated in predictions.items():
-            model_metrics[strategy] = evaluate_model(
-                strategy=strategy,
-                y_true=labels,
-                y_pred=evaluated["predictions"],
-                probabilities=evaluated["probabilities"],
-                classes=evaluated["classes"],
-                fit_pool_rows=fit_rows,
-            )
-            if strategy == "e5":
-                model_metrics[strategy]["model"] = {
-                    "model_id": evaluated["model_id"],
-                    "model_revision": evaluated["model_revision"],
-                }
         internal_report_path = training_result.get("report_path")
         internal_report = (
             json.loads(Path(internal_report_path).read_text(encoding="utf-8"))
@@ -799,13 +833,59 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             if internal_data_report_path.is_file()
             else {}
         )
+        train_split_support_by_label = extract_label_support_by_split(
+            internal_data_report, "train"
+        )
+        if not train_split_support_by_label:
+            raise RuntimeError(
+                "AMORPH data_report lacks actual train-split label counts; "
+                "refusing to report fit-pool counts as model training support."
+            )
         internal_oos_support_by_split = extract_oos_support_by_split(
             internal_data_report
         )
+        model_metrics: dict[str, dict[str, Any]] = {}
+        for strategy, evaluated in predictions.items():
+            model_metrics[strategy] = evaluate_model(
+                strategy=strategy,
+                y_true=labels,
+                y_pred=evaluated["predictions"],
+                probabilities=evaluated["probabilities"],
+                classes=evaluated["classes"],
+                train_split_support_by_label=train_split_support_by_label,
+            )
+            if strategy == "e5":
+                model_metrics[strategy]["model"] = {
+                    "model_id": evaluated["model_id"],
+                    "model_revision": evaluated["model_revision"],
+                }
         decision_inputs = dict(training_result)
         decision_inputs["acceptance_gate_sufficient"] = internal_report.get(
             "acceptance_gate_sufficient"
         )
+        near_duplicate_audit = internal_data_report.get("near_duplicate_audit", {})
+        if not isinstance(near_duplicate_audit, dict):
+            near_duplicate_audit = {}
+        group_column_used = internal_data_report.get("group_column_used")
+        distinct_external_groups = internal_data_report.get("distinct_external_groups")
+        internal_split_integrity = {
+            "near_duplicate_similarity_audit_status": near_duplicate_audit.get("status"),
+            "near_duplicate_similarity_audit_warning": near_duplicate_audit.get("warning"),
+            "group_column_used": group_column_used,
+            "distinct_external_groups": distinct_external_groups,
+            "fit_pool_rows": len(fit_rows),
+            "group_aware_split_performed": (
+                isinstance(group_column_used, str)
+                and bool(group_column_used)
+                and isinstance(distinct_external_groups, int)
+                and distinct_external_groups > 0
+            ),
+            "interpretation": (
+                "The similarity-based near-duplicate audit was skipped above its row cap; "
+                "the group-aware split nevertheless ran using the reported group column. "
+                "These are separate checks."
+            ),
+        }
         verdict = evaluate_confirmatory_verdict(
             training_result=decision_inputs,
             model_metrics=model_metrics,
@@ -834,6 +914,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                 "in_scope_sample_policy": "stratified approximately equal support per in-scope label; not production intent prevalence",
             },
             "dataset_provenance": provenance,
+            "internal_split_integrity": internal_split_integrity,
             "internal_amorph_run": {
                 "run_id": training_result.get("run_id"),
                 "status": training_result.get("status"),
@@ -844,6 +925,8 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                 "overall_acceptance_passed": training_result.get("overall_acceptance_passed"),
                 "acceptance_gate_sufficient": internal_report.get("acceptance_gate_sufficient"),
                 "oos_support_by_internal_split": internal_oos_support_by_split,
+                "fit_pool_oos_support": split_meta.get("fit_oos_rows"),
+                "actual_train_split_oos_support": train_split_support_by_label.get("oos", 0),
                 "proofgate": internal_report.get("proofgate"),
                 "task_requirements": internal_report.get("task_requirements"),
                 "candidate_errors": training_result.get("candidate_errors"),
@@ -861,7 +944,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                 "The D holdout was built only from official train and was never used for selection or threshold tuning.",
                 "The 320 in-scope rows are stratified over 150 intents, so per-intent supports are only about 2-3; those per-label intervals are explicitly underpowered and must not be used as individual-intent claims.",
                 "The in-scope sample is approximately class-balanced by design; its false-positive rate is not weighted to a measured production intent mix.",
-                "Only 20 OOS examples remain in the fit pool after the frozen holdout; the internal four-way split can allocate at most 13 to model training because validation, gate and internal test also need OOS support. Exact support by split is reported."
+                "Only 20 OOS examples remain in the fit pool after the frozen holdout; the internal four-way split can allocate at most 13 to model training because validation, gate and internal test also need OOS support. Exact support by split is reported.",
                 "The reporting support floor of 30 is a descriptive screen, not a power guarantee or acceptance threshold.",
                 "OOS is treated as a known 151st label; this is not open-world OOD detection.",
                 "No native customer/session/source group identifiers are provided by CLINC; exact normalized text groups are used for internal split safety.",
