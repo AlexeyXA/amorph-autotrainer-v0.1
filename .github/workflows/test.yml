@@ -34,3 +34,40 @@ jobs:
             --out "$RUNNER_TEMP/amorph_runs" --strategies tfidf \
             --max-runtime-seconds 300 --max-candidates 1 \
             --bootstrap-samples 200 --min-gate-examples-per-class 5
+
+      - name: Verify live canonical export preflight without source access
+        run: |
+          set +e
+          python scripts/export_canonical_rows.py \
+            --manifest data/manifests/oos_source_registry.v0.1.json \
+            --source clinc150_data_full \
+            --source banking77 \
+            --source slurp_text \
+            --source hint3_v1 \
+            --source sgd \
+            --source taskmaster2 \
+            --preflight > "$RUNNER_TEMP/canonical-export-preflight.json"
+          status=$?
+          set -e
+          if [ "$status" -ne 0 ] && [ "$status" -ne 3 ]; then
+            cat "$RUNNER_TEMP/canonical-export-preflight.json"
+            exit "$status"
+          fi
+          python - "$RUNNER_TEMP/canonical-export-preflight.json" <<'PY'
+          import json, sys
+          report = json.load(open(sys.argv[1], encoding="utf-8"))
+          assert report["preflight_status"] in {"ready", "blocked"}
+          assert report["can_export"] is (report["preflight_status"] == "ready")
+          assert report["source_payloads_read"] is False
+          assert report["canonical_rows_written"] is False
+          print(json.dumps({
+              "preflight_status": report["preflight_status"],
+              "global_blockers": report["global_authorization"]["blockers"],
+              "source_blockers": {
+                  item["source_id"]: item["blockers"]
+                  for item in report["sources"]
+              },
+              "source_payloads_read": False,
+              "canonical_rows_written": False,
+          }, ensure_ascii=False, indent=2))
+          PY
