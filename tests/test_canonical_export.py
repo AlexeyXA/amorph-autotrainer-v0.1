@@ -12,6 +12,7 @@ from amorph_autotrainer.canonical_export import (
     CanonicalExportError,
     ExportAuthorizationError,
     export_canonical_rows,
+    preflight_export_authorization,
 )
 
 
@@ -466,3 +467,68 @@ def test_sgd_malformed_frame_action_structure_fails_closed(tmp_path):
 
     assert not output.exists()
     assert not output.with_name(output.name + ".tmp").exists()
+
+
+def test_preflight_reports_all_authorization_blockers_without_reading_source_files(tmp_path):
+    root = tmp_path / "sources"
+    manifest_path = tmp_path / "manifest.json"
+    output = tmp_path / "not-created" / "rows.jsonl"
+    raw = json.dumps({"train": [["hello", "greeting"]], "oos_train": []}).encode()
+    pin = {
+        "path": "data/data_full.json",
+        "git_blob_sha": git_blob_sha(raw),
+        "raw_sha256": hashlib.sha256(raw).hexdigest(),
+        "size_bytes": len(raw),
+    }
+    source = source_record("clinc150_data_full", "clinc/oos-eval", "a" * 40, [pin])
+    source["export_authorized"] = False
+    source["license_review_status"] = "pending"
+    make_manifest(manifest_path, [source], authorized=False)
+
+    report = preflight_export_authorization(manifest_path, ["clinc150_data_full"])
+
+    assert report["preflight_status"] == "blocked"
+    assert report["can_export"] is False
+    assert "ingestion_authorized is not explicitly true" in report["global_authorization"]["blockers"]
+    assert report["sources"][0]["blockers"] == [
+        "export_authorized is not explicitly true",
+        "license_review_status is not 'approved'",
+    ]
+    assert report["source_payloads_read"] is False
+    assert report["canonical_rows_written"] is False
+    assert not root.exists()
+    assert not output.parent.exists()
+
+
+def test_preflight_is_ready_only_when_global_and_source_approvals_and_pins_pass(tmp_path):
+    manifest_path = tmp_path / "manifest.json"
+    raw = json.dumps({"train": [["hello", "greeting"]], "oos_train": []}).encode()
+    pin = {
+        "path": "data/data_full.json",
+        "git_blob_sha": git_blob_sha(raw),
+        "raw_sha256": hashlib.sha256(raw).hexdigest(),
+        "size_bytes": len(raw),
+    }
+    source = source_record("clinc150_data_full", "clinc/oos-eval", "a" * 40, [pin])
+    make_manifest(manifest_path, [source], authorized=True)
+
+    report = preflight_export_authorization(manifest_path, ["clinc150_data_full"])
+
+    assert report["preflight_status"] == "ready"
+    assert report["can_export"] is True
+    assert report["sources"][0]["file_pin_status"] == "complete"
+    assert report["source_payloads_read"] is False
+
+
+def test_preflight_lists_missing_source_and_unsupported_adapter(tmp_path):
+    manifest_path = tmp_path / "manifest.json"
+    source = source_record("hwu_annotated", "xliuhw/NLU-Evaluation-Data", "b" * 40, [])
+    make_manifest(manifest_path, [source], authorized=True)
+
+    report = preflight_export_authorization(
+        manifest_path, ["hwu_annotated", "not_in_registry"]
+    )
+
+    assert report["can_export"] is False
+    assert "no approved canonical adapter" in report["sources"][0]["blockers"]
+    assert "source record is missing" in report["sources"][1]["blockers"]
