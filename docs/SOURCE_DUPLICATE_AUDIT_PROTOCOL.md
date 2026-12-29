@@ -85,3 +85,28 @@ The script exits non-zero for invalid or unpinned input. A completed report can 
 ## Current status
 
 The canonical multi-source row export does not yet exist. The manifest now pins raw SHA-256 for 16 files, but the MASSIVE release archive remains unhashed and SGD dialogue payloads are not yet listed/pinned. This utility therefore has synthetic unit-test coverage only; no external corpus duplicate count is claimed.
+
+## SGD train-payload audit
+
+`amorph_autotrainer/sgd_audit.py` and `scripts/audit_sgd_source.py` provide a read-only audit for the 127 pinned SGD train dialogue shards. They:
+
+- read only `train/schema.json` and `train/dialogues_*.json` from the exact pinned source revision;
+- verify each shard's Git blob SHA-1 and byte size, and calculate raw SHA-256;
+- preserve `dialogue_id` as the parent group; report repeated IDs, multi-service dialogues, service/domain/intent counts, and within-/cross-dialogue exact text repeats;
+- extract USER turns only for cross-source text comparison; SYSTEM turns are not included;
+- optionally compare against CLINC `data_full` train/oos_train, SLURP train, and all pinned HINT3 v1 train CSVs after independently checking each comparison file against the registry's raw SHA-256 and Git blob pin;
+- write only counts, hashes, service/group references and file pins to the report; raw utterance text is not emitted.
+
+Example (after checking out the exact pinned SGD revision and materializing the other exact pinned train files):
+
+```bash
+python scripts/audit_sgd_source.py \
+  --manifest data/manifests/oos_source_registry.v0.1.json \
+  --source-root /path/to/dstc8-schema-guided-dialogue \
+  --clinc-full /path/to/oos-eval/data/data_full.json \
+  --slurp-train /path/to/slurp/dataset/slurp/train.jsonl \
+  --hint3-train-dir /path/to/HINT3/dataset/v1/train \
+  --report reports/sgd_train_exact_audit.json
+```
+
+The tool rejects any mismatch against source pins. It does not update the manifest automatically; computed raw SHA-256 values must be reviewed and then explicitly recorded. The pinned SGD train payload is about 439 MB. Official SGD dev/test utterance payloads must not be fetched or used by this train-only task. No data are copied into the repository, and no training, tuning, or split assignment is performed.
