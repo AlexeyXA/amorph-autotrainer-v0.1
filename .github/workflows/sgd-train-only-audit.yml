@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: sgd-train-only-audit-\${{ github.ref }}
+  group: sgd-train-only-audit-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -40,7 +40,7 @@ jobs:
             local dest="$3"
             shift 3
             git clone --filter=blob:none --depth=1 --no-tags --no-checkout \
-              "https://github.com/\${repo}.git" "$dest"
+              "https://github.com/${repo}.git" "$dest"
             git -C "$dest" fetch --filter=blob:none --depth=1 origin "$sha"
             git -C "$dest" sparse-checkout init --no-cone
             printf '%s\n' "$@" > "$dest/.git/info/sparse-checkout"
@@ -99,7 +99,7 @@ jobs:
           python - <<'PY'
           import json
           from pathlib import Path
-          path = Path("\${{ runner.temp }}/sgd_train_exact_audit.json")
+          path = Path("${{ runner.temp }}/sgd_train_exact_audit.json")
           report = json.loads(path.read_text(encoding="utf-8"))
           assert report["source"]["dialogue_files"] == 127
           assert report["counts"]["dialogues_total"] > 0
@@ -118,7 +118,7 @@ jobs:
       - name: Upload hash-and-count report only
         uses: actions/upload-artifact@v4
         with:
-          name: sgd-train-only-audit-\${{ github.sha }}
-          path: \${{ runner.temp }}/sgd_train_exact_audit.json
+          name: sgd-train-only-audit-${{ github.sha }}
+          path: ${{ runner.temp }}/sgd_train_exact_audit.json
           if-no-files-found: error
           retention-days: 14
