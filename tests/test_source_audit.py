@@ -11,6 +11,8 @@ from amorph_autotrainer.source_audit import (
 
 def make_manifest(path: Path) -> dict:
     manifest = {
+        "ingestion_authorized": True,
+        "training_started": False,
         "source_records": [
             {
                 "id": "source_a",
@@ -267,3 +269,33 @@ def test_source_dev_partition_cannot_be_mapped_to_fit(tmp_path):
 
     assert report["source_partition_policy_violation_rows"] == 1
     assert report["gate_status"] == "BLOCKED"
+
+
+
+def test_manifest_ingestion_not_authorized_keeps_gate_blocked(tmp_path):
+    manifest_path = tmp_path / "manifest.json"
+    rows_path = tmp_path / "rows.jsonl"
+    manifest = make_manifest(manifest_path)
+    manifest["ingestion_authorized"] = False
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    write_jsonl(rows_path, [
+        row(text="single row", row_id="one", experiment_split="train"),
+    ])
+
+    report = audit_source_duplicates(manifest_path, rows_path)
+
+    assert report["source_manifest_authorization"]["ingestion_authorized"] is False
+    assert report["gate_status"] == "BLOCKED"
+    assert "source_manifest_ingestion_not_authorized" in report["gate_blockers"]
+
+
+def test_unknown_experiment_split_fails_closed(tmp_path):
+    manifest_path = tmp_path / "manifest.json"
+    rows_path = tmp_path / "rows.jsonl"
+    make_manifest(manifest_path)
+    write_jsonl(rows_path, [
+        row(text="single row", row_id="one", experiment_split="confrimatory"),
+    ])
+
+    with pytest.raises(SourceAuditError, match="unknown experiment_split"):
+        audit_source_duplicates(manifest_path, rows_path)
