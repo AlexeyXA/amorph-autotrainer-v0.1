@@ -205,7 +205,7 @@ def audit_sgd_train(
     text_services: dict[str, set[str]] = defaultdict(set)
     service_dialogue_counts: Counter[str] = Counter()
     service_intent_pairs: set[tuple[str, str]] = set()
-    intent_dialogue_counts: Counter[tuple[str, str]] = Counter()
+    intent_dialogue_ids: dict[tuple[str, str], set[str]] = defaultdict(set)
     domain_intent_pairs: set[tuple[str, str]] = set()
     dialogue_services: dict[str, set[str]] = {}
     duplicate_dialogue_locations: dict[str, list[str]] = defaultdict(list)
@@ -307,6 +307,7 @@ def audit_sgd_train(
                 digest_text = _sha256(normalized.encode("utf-8"))
                 user_text_counts[digest_text] += 1
                 text_dialogues[digest_text].add(dialogue_id)
+                text_dialogue_counts[digest_text][dialogue_id] += 1
 
                 turn_pairs = _turn_intents(turn)
                 turn_services = {service for service, _ in turn_pairs}
@@ -316,7 +317,7 @@ def audit_sgd_train(
                     text_services[digest_text].add(service)
                 for pair in turn_pairs:
                     service_intent_pairs.add(pair)
-                    intent_dialogue_counts[pair] += 1
+                    intent_dialogue_ids[pair].add(dialogue_id)
                     domain_intent_pairs.add((_service_domain(pair[0]), pair[1]))
 
                 generic = len(normalized) <= 20 and len(normalized.split()) <= 3
@@ -438,8 +439,8 @@ def audit_sgd_train(
         },
         "service_dialogue_counts": dict(sorted(service_dialogue_counts.items())),
         "service_intent_dialogue_counts": {
-            f"{service}::{intent}": count
-            for (service, intent), count in sorted(intent_dialogue_counts.items())
+            f"{service}::{intent}": len(dialogue_ids)
+            for (service, intent), dialogue_ids in sorted(intent_dialogue_ids.items())
         },
         "cross_source_exact_matches": rendered_overlaps if source_sets else {
             "status": "not_run",
