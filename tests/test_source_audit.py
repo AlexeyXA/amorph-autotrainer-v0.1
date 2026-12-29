@@ -505,5 +505,5 @@ def test_lineage_only_bavard_record_cannot_authorize_a_canonical_row(tmp_path):
         lineage_id="bavard_meta",
     )])
 
-    with pytest.raises(SourceAuditError, match="un-pinned file"):
+    with pytest.raises(SourceAuditError, match="unpinned file"):
         audit_source_duplicates(manifest_path, rows_path)
