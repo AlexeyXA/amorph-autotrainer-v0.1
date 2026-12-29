@@ -571,41 +571,6 @@ def audit_sgd_train(
         ) = _load_taskmaster2_user_turns(Path(taskmaster_data_dir), manifest)
         comparison_file_hashes.extend(taskmaster_hashes)
 
-    if taskmaster_metrics is not None:
-        shared_taskmaster_sgd_hashes = (
-            source_sets.get("taskmaster2_user", set()) & set(user_text_counts)
-        )
-        affected_taskmaster_conversations: set[str] = set()
-        for digest in shared_taskmaster_sgd_hashes:
-            affected_taskmaster_conversations.update(
-                taskmaster_text_conversations.get(digest, set())
-            )
-        taskmaster_metrics.update({
-            "unique_texts_shared_with_sgd_train": len(shared_taskmaster_sgd_hashes),
-            "taskmaster_user_turn_rows_shared_with_sgd": sum(
-                taskmaster_text_counts.get(digest, 0)
-                for digest in shared_taskmaster_sgd_hashes
-            ),
-            "taskmaster_conversations_affected_by_sgd_overlap": len(
-                affected_taskmaster_conversations
-            ),
-            "shared_unique_texts_short_generic_heuristic": len(
-                shared_taskmaster_sgd_hashes & set(taskmaster_generic_text_counts)
-            ),
-            "shared_unique_texts_non_generic_heuristic": len(
-                shared_taskmaster_sgd_hashes & set(taskmaster_non_generic_text_counts)
-            ),
-            "taskmaster_user_turn_rows_shared_with_sgd_short_generic": sum(
-                taskmaster_generic_text_counts.get(digest, 0)
-                for digest in shared_taskmaster_sgd_hashes
-            ),
-            "taskmaster_user_turn_rows_shared_with_sgd_non_generic": sum(
-                taskmaster_non_generic_text_counts.get(digest, 0)
-                for digest in shared_taskmaster_sgd_hashes
-            ),
-            "exact_match_semantics": "unique normalized text hashes; exact lexical equality only",
-        })
-
     fingerprint_recomputation: dict[str, Any] | None = None
     if fingerprint_manifest_path is not None:
         expected_sets = _load_expected_fingerprint_sets(fingerprint_manifest_path)
@@ -827,6 +792,41 @@ def audit_sgd_train(
 
     if schema is None:
         raise SGDAuditError("Pinned train/schema.json was not processed.")
+    if taskmaster_metrics is not None:
+        shared_taskmaster_sgd_hashes = (
+            source_sets.get("taskmaster2_user", set()) & set(user_text_counts)
+        )
+        affected_taskmaster_conversations: set[str] = set()
+        for digest in shared_taskmaster_sgd_hashes:
+            affected_taskmaster_conversations.update(
+                taskmaster_text_conversations.get(digest, set())
+            )
+        taskmaster_metrics.update({
+            "unique_texts_shared_with_sgd_train": len(shared_taskmaster_sgd_hashes),
+            "taskmaster_user_turn_rows_shared_with_sgd": sum(
+                taskmaster_text_counts.get(digest, 0)
+                for digest in shared_taskmaster_sgd_hashes
+            ),
+            "taskmaster_conversations_affected_by_sgd_overlap": len(
+                affected_taskmaster_conversations
+            ),
+            "shared_unique_texts_short_generic_heuristic": len(
+                shared_taskmaster_sgd_hashes & set(taskmaster_generic_text_counts)
+            ),
+            "shared_unique_texts_non_generic_heuristic": len(
+                shared_taskmaster_sgd_hashes & set(taskmaster_non_generic_text_counts)
+            ),
+            "taskmaster_user_turn_rows_shared_with_sgd_short_generic": sum(
+                taskmaster_generic_text_counts.get(digest, 0)
+                for digest in shared_taskmaster_sgd_hashes
+            ),
+            "taskmaster_user_turn_rows_shared_with_sgd_non_generic": sum(
+                taskmaster_non_generic_text_counts.get(digest, 0)
+                for digest in shared_taskmaster_sgd_hashes
+            ),
+            "exact_match_semantics": "unique normalized text hashes; exact lexical equality only",
+        })
+
     unique_ids = len(seen_dialogue_ids)
     duplicate_ids = {
         dialogue_id: locations
