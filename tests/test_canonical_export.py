@@ -312,6 +312,10 @@ def test_taskmaster_export_keeps_conversation_id_indivisible(tmp_path):
     assert len(rows) == 7
     assert sum(row["group_id"] == "taskmaster2:shared-conversation" for row in rows) == 2
     assert all(row["original_split"] == "full" for row in rows)
+    assert all(row["intent"] == "" for row in rows)
+    assert {
+        row["instruction_id"] for row in rows
+    } == {f"instruction-{domain}" for domain in domains}
 
 
 def test_sgd_export_keeps_dialogue_group_and_only_user_turns(tmp_path):

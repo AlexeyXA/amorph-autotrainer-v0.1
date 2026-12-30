@@ -302,6 +302,7 @@ def _row(
     group_id: str,
     lineage_id: str,
     text: str,
+    instruction_id: str | None = None,
 ) -> dict[str, str]:
     if not isinstance(text, str) or not text.strip():
         raise CanonicalExportError(
@@ -323,6 +324,10 @@ def _row(
         # Keep the source utterance verbatim; normalization belongs to the audit.
         "text": text,
     }
+    if instruction_id is not None:
+        if not isinstance(instruction_id, str):
+            raise CanonicalExportError("Optional instruction_id metadata must be a string.")
+        values["instruction_id"] = instruction_id
     if any(not isinstance(value, str) for value in values.values()):
         raise CanonicalExportError("Canonical row contains non-string provenance values.")
     return values
@@ -684,7 +689,9 @@ def _taskmaster_rows(
                 )
             yield _row(
                 source, pin, original_split="full", domain=domain,
-                intent=str(instruction_id or ""),
+                # TM-2 instruction_id references scenario-instruction files, not intent.
+                intent="",
+                instruction_id=instruction_id or "",
                 row_id=f"{conversation_id}:turn:{utterance.get('index', turn_index)}",
                 group_id=f"taskmaster2:{conversation_id}",
                 lineage_id="taskmaster2",
